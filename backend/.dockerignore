@@ -1,0 +1,12 @@
+target/
+.git/
+.gitignore
+*.md
+data/
+images/
+backup/
+.idea/
+*.iml
+.mvn/
+mvnw
+mvnw.cmd

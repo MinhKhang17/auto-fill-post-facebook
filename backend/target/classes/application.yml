@@ -1,0 +1,59 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/kho;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      # MVP dùng update. Chuyển sang validate + Flyway khi schema ổn định.
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 25
+
+  servlet:
+    multipart:
+      # BẮT BUỘC đặt. Mặc định Spring chỉ nhận 1MB.
+      # Ảnh điện thoại 5MB, chọn nhiều ảnh một lượt sẽ vượt ngay.
+      max-file-size: 20MB
+      max-request-size: 120MB
+
+  # Trang quản lý là HTML tĩnh trong src/main/resources/static —
+  # Spring Boot phục vụ sẵn từ classpath:/static/, không cần cấu hình gì.
+  security:
+    user:
+      name: user
+
+      password: 123
+
+app:
+  # Công tắc bảo mật chung. false = TẮT để thử MVP:
+  #   - không cần đăng nhập (Spring Security cho qua mọi request)
+  #   - CORS cho mọi origin
+  #   - import-folder từ bất kỳ thư mục nào (bỏ qua import-allowed-roots)
+  #   - open-folder gọi được từ máy khác
+  # Đặt true trước khi đưa backend ra ngoài máy/mạng tin cậy.
+  security-enabled: false
+
+  # Thư mục gốc chứa ảnh. DB chỉ lưu đường dẫn tương đối với thư mục này.
+  image-root: ./images
+  backup-dir: ./backup
+  thumb-dir: ./images/_thumbs
+  deleted-dir: ./images/_deleted
+
+  # Chỉ cho phép import-folder từ dưới các gốc này (chống path traversal)
+  import-allowed-roots:
+    - D:/personal
+    - C:/Users
+
+logging:
+  level:
+    root: INFO
+    com.khohang: DEBUG

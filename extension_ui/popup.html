@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=380, initial-scale=1.0">
+  <title>Kho Hàng FB</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- Top Status Bar -->
+    <header class="topbar">
+      <div class="conn-status">
+        <span id="conn-dot" class="conn-dot" aria-hidden="true"></span>
+        <span id="conn-label" class="conn-label">Đã nối</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-open-admin" type="button" title="Mở trang thêm/sửa/xoá sản phẩm, mẫu bài, ảnh" class="icon-btn" style="width:auto;padding:0 10px;font-size:12px;font-weight:600;gap:4px;margin-right:6px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"></path><path d="M3 12l9 4 9-4"></path><path d="M3 17l9 4 9-4"></path></svg>
+          Quản lý kho
+        </button>
+      </div>
+    </header>
+
+    <!-- Disconnected Alert -->
+    <div id="conn-error-bar" class="alert-error hidden">
+      ○ Mất kết nối — Kiểm tra backend tại <span id="err-backend-url" class="mono">http://localhost:8080</span>
+    </div>
+
+    <!-- TRẠNG THÁI 1 — Chọn sản phẩm -->
+    <div id="view-list" class="view">
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </span>
+        <input id="popup-search" type="search" autofocus placeholder="Tìm sản phẩm..." class="search-input">
+      </div>
+
+      <div id="popup-product-list" role="listbox" aria-label="Sản phẩm sẵn sàng" class="product-list">
+        <!-- Render động từ Backend hoặc dữ liệu mẫu fallback -->
+      </div>
+
+      <div class="footer-hint">
+        <span>Chỉ hiện sản phẩm Sẵn sàng</span>
+        <span class="mono">↑ ↓ · Enter</span>
+      </div>
+    </div>
+
+    <!-- TRẠNG THÁI 2 — Đã chọn (màn chính) -->
+    <div id="view-detail" class="view hidden">
+      <div class="detail-header">
+        <button id="btn-back-list" type="button" class="back-btn">
+          <span>←</span>
+          <span id="selected-title" class="title-text">Cơm gà xối mỡ</span>
+        </button>
+      </div>
+
+      <!-- Khung nội dung sửa được tại chỗ -->
+      <textarea id="popup-editable-text" rows="4" class="editable-text"></textarea>
+
+      <!-- Thông tin sản phẩm: sửa nhanh giá, số lượng... cho bài hôm nay -->
+      <details id="attr-panel" class="attr-panel hidden" open>
+        <summary>Thông tin sản phẩm <span id="attr-count" class="attr-count"></span></summary>
+        <div id="attr-fields" class="attr-fields"></div>
+        <div class="attr-actions">
+          <span id="attr-msg" class="attr-msg"></span>
+          <button id="btn-reset-attrs" type="button" class="btn-outline-sm hidden">Hoàn tác</button>
+          <button id="btn-save-attrs" type="button" class="btn-outline-sm" disabled>Lưu vào kho</button>
+        </div>
+      </details>
+
+      <div class="row-end">
+        <button id="btn-reroll-text" type="button" class="btn-outline-sm">
+          <span>↻ Đổi nội dung</span>
+        </button>
+      </div>
+
+      <!-- Hàng đếm ảnh + Bốc lại -->
+      <div class="photo-bar">
+        <span id="photo-counter" class="photo-counter tabular-nums">4/4 ảnh</span>
+        <button id="btn-reroll-photos" type="button" class="btn-outline-sm">
+          <span>↻ Bốc lại</span>
+        </button>
+      </div>
+
+      <!-- 4 ảnh đã chọn: ① ↻ ✕ -->
+      <div id="selected-photos-grid" class="selected-grid"></div>
+
+      <!-- Ảnh khác -->
+      <div class="pool-section">
+        <span id="pool-count-label" class="pool-label">Ảnh khác (0)</span>
+        <div id="pool-photos-grid" class="pool-grid"></div>
+      </div>
+
+      <!-- Nút chính to + nút lùi nhỏ -->
+      <div class="cta-stack">
+        <button id="btn-fill-post" type="button" class="btn-primary">Điền vào bài đăng</button>
+        <button id="btn-copy-open" type="button" class="btn-secondary-full">Chỉ copy chữ</button>
+      </div>
+    </div>
+
+    <!-- TRẠNG THÁI 3 — Sau khi điền -->
+    <div id="view-filled" class="center-view hidden">
+      <div class="banner-success">
+        <p class="banner-title">✓ Đã điền.</p>
+        <p id="upload-progress-text" class="tabular-nums">Đang tải ảnh lên khung đăng...</p>
+        <p id="filled-hint-text">Chờ đủ rồi bấm Đăng.</p>
+        <p class="banner-note">Extension không tự bấm Đăng.</p>
+      </div>
+      <div class="row-end">
+        <button id="btn-refill" type="button" class="btn-neutral">Điền lại</button>
+      </div>
+    </div>
+
+    <!-- TRẠNG THÁI LỖI -->
+    <div id="view-error" class="center-view hidden">
+      <div class="banner-error">
+        <p class="banner-title">✕ Không điền được.</p>
+        <p id="error-reason-text">Facebook có thể đã đổi giao diện hoặc chưa mở trang cá nhân.</p>
+        <p style="font-weight:600;">Đã copy chữ vào clipboard.</p>
+      </div>
+      <div class="row-between">
+        <button id="btn-err-back" type="button" class="link-btn" style="text-decoration:none;font-weight:600;">← Quay lại</button>
+        <button id="btn-open-fb-me" type="button" class="btn-neutral">Mở Facebook cá nhân</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

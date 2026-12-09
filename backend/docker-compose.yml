@@ -1,0 +1,47 @@
+# Chạy trên Ubuntu server:
+#   docker compose up -d --build
+#   docker compose logs -f
+#   docker compose down
+#
+# restart: unless-stopped + systemd bật docker là đủ để tự chạy khi khởi động máy:
+#   sudo systemctl enable docker
+
+services:
+  kho-backend:
+    build: .
+    image: kho-hang-fb:1.0.0
+    container_name: kho-backend
+    restart: unless-stopped
+
+    ports:
+      # 0.0.0.0 để máy khác trong mạng LAN gọi được.
+      # Chỉ cho riêng máy này thì đổi thành "127.0.0.1:8080:8080".
+      - "8080:8080"
+
+    volumes:
+      # Dữ liệu nằm ngoài container — xoá container không mất gì
+      - ./data:/app/data
+      - ./images:/app/images
+      - ./backup:/app/backup
+      # Thư mục ảnh gốc muốn import; chỉ đọc
+      - ./import:/app/import:ro
+
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      JAVA_OPTS: "-Xmx256m -Xms128m -XX:+UseSerialGC -Djava.awt.headless=true"
+
+      # H2 ghi vào volume, không ghi vào lớp container
+      SPRING_DATASOURCE_URL: "jdbc:h2:file:/app/data/kho;DB_CLOSE_ON_EXIT=FALSE"
+
+      # Ghi đè đường dẫn Windows trong application.yml bằng đường dẫn trong container
+      APP_IMAGE_ROOT: /app/images
+      APP_THUMB_DIR: /app/images/_thumbs
+      APP_DELETED_DIR: /app/images/_deleted
+      APP_BACKUP_DIR: /app/backup
+      APP_IMPORT_ALLOWED_ROOTS_0: /app/import
+
+    # Giới hạn nhẹ để không ăn hết RAM máy
+    deploy:
+      resources:
+        limits:
+          memory: 512M

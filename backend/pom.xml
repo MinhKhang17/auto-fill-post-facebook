@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Spring Boot 4.1.0 (GA 10/06/2026) — yêu cầu tối thiểu Java 17, tương thích tới Java 25.
+       Dòng 3.x đã hết hỗ trợ OSS từ 30/06/2026; 3.5.16 là patch cuối, không còn vá bảo mật.
+       Bản 4.2.0 có thể đã ra — nếu có thì đổi một dòng dưới đây là xong.
+       LƯU Ý: tôi KHÔNG build thử được (Maven Central bị chặn trong môi trường của tôi),
+       nên hãy chạy `mvn -B compile` ở máy bạn trước khi viết code tiếp. -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.1.0</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.khohang</groupId>
+  <artifactId>kho-hang-fb</artifactId>
+  <version>1.0.0</version>
+  <name>kho-hang-fb</name>
+  <description>Kho noi dung tai su dung + ho tro dien bai Facebook</description>
+
+  <properties>
+    <java.version>21</java.version>
+    <thumbnailator.version>0.4.20</thumbnailator.version>
+    <jacoco.version>0.8.12</jacoco.version>
+  </properties>
+
+  <dependencies>
+
+    <!-- ========== BẮT BUỘC ========== -->
+
+    <!-- REST API + phục vụ file tĩnh trong src/main/resources/static -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+    <!-- JPA + Hibernate cho 6 bảng -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+
+    <!-- @Valid, @NotBlank, @Size trên DTO request -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- H2 chế độ file. Không cần cài DB riêng. -->
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- Resize ảnh. Giữ tỉ lệ, chất lượng tốt hơn ImageIO thuần, ít code hơn. -->
+    <dependency>
+      <groupId>net.coobird</groupId>
+      <artifactId>thumbnailator</artifactId>
+      <version>${thumbnailator.version}</version>
+    </dependency>
+
+    <!-- ========== TÙY CHỌN ========== -->
+
+    <!-- Bớt getter/setter. Bỏ được nếu bạn không thích. -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <optional>true</optional>
+    </dependency>
+
+    <!-- ========== TEST ========== -->
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+      <dependency>
+          <groupId>org.springdoc</groupId>
+          <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+          <version>3.2.1</version>
+      </dependency>
+      <dependency>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-starter-security</artifactId>
+      </dependency>
+      <dependency>
+          <groupId>org.springframework.security</groupId>
+          <artifactId>spring-security-test</artifactId>
+          <scope>test</scope>
+      </dependency>
+
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Đo độ phủ. `mvn test` sinh báo cáo ở target/site/jacoco/index.html -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>${jacoco.version}</version>
+        <configuration>
+          <excludes>
+            <!-- DTO, enum và entity chỉ có getter/setter — tính vào độ phủ sẽ gây nhiễu -->
+            <exclude>**/*Dtos*</exclude>
+            <exclude>**/*Application.class</exclude>
+            <exclude>**/config/**</exclude>
+          </excludes>
+        </configuration>
+        <executions>
+          <execution>
+            <id>prepare-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>test</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+            </exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>

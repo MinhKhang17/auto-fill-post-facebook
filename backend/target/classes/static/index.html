@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý kho — Kho Hàng FB</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Kho Hàng FB <span class="muted">· Quản lý kho</span></div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="products">Sản phẩm</button>
+      <button class="tab" data-tab="shared">Mẫu dùng chung</button>
+      <button class="tab" data-tab="settings">Cài đặt</button>
+    </nav>
+    <div id="health" class="health">…</div>
+  </header>
+
+  <!-- ===== Sản phẩm ===== -->
+  <main id="tab-products" class="tab-page layout">
+    <aside class="sidebar">
+      <div class="sidebar-tools">
+        <input id="search" type="search" placeholder="Tìm sản phẩm..." class="input">
+        <select id="filter-type" class="input">
+          <option value="">Mọi loại</option>
+          <option value="FOOD">Đồ ăn</option>
+          <option value="HOUSE">Nhà</option>
+          <option value="SECONDHAND">Đồ cũ</option>
+        </select>
+        <button id="btn-new-product" class="btn primary">+ Thêm sản phẩm</button>
+      </div>
+      <ul id="product-list" class="product-list"></ul>
+    </aside>
+
+    <section id="detail" class="detail">
+      <div id="detail-empty" class="empty">Chọn một sản phẩm bên trái, hoặc bấm <b>+ Thêm sản phẩm</b>.</div>
+
+      <div id="detail-body" class="hidden">
+        <!-- Thông tin -->
+        <div class="card">
+          <div class="card-head">
+            <h2 id="detail-title">Sản phẩm mới</h2>
+            <span id="detail-readiness" class="badge"></span>
+          </div>
+          <form id="product-form" class="grid-form">
+            <label>Tên<input name="name" class="input" required maxlength="200"></label>
+            <label>Loại
+              <select name="type" class="input">
+                <option value="FOOD">Đồ ăn</option>
+                <option value="HOUSE">Nhà</option>
+                <option value="SECONDHAND">Đồ cũ</option>
+              </select>
+            </label>
+            <label>Trạng thái
+              <select name="status" class="input">
+                <option value="DRAFT">Nháp</option>
+                <option value="READY">Sẵn sàng</option>
+                <option value="HIDDEN">Ẩn</option>
+              </select>
+            </label>
+            <label class="span-3">Ghi chú<textarea name="note" class="input" rows="2" maxlength="2000"></textarea></label>
+            <div class="span-3 row-actions">
+              <button type="submit" class="btn primary">Lưu sản phẩm</button>
+              <button type="button" id="btn-delete-product" class="btn danger">Xoá sản phẩm</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="detail-extra">
+          <!-- Thuộc tính -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Thông tin sản phẩm <span class="muted small">— ví dụ: giá, khu vực, số lượng. Dùng trong mẫu bài bằng <code>{{gia}}</code>; <code>{{ten}}</code> là tên sản phẩm. Sửa được nhanh trong popup.</span></h3>
+            </div>
+            <table class="attr-table">
+              <thead><tr><th>Tên gọi trong mẫu (a-z, 0-9, _ — ví dụ so_luong)</th><th>Giá trị</th><th></th></tr></thead>
+              <tbody id="attr-rows"></tbody>
+            </table>
+            <div class="row-actions">
+              <button id="btn-add-attr" class="btn">+ Thêm dòng</button>
+              <button id="btn-save-attrs" class="btn primary">Lưu thông tin</button>
+            </div>
+          </div>
+
+          <!-- Mẫu bài -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Mẫu bài viết <span class="muted small">— mỗi mẫu là một câu hoàn chỉnh, tự lưu khi gõ</span></h3>
+              <button id="btn-new-template" class="btn primary">+ Thêm mẫu</button>
+            </div>
+            <div id="template-list"></div>
+          </div>
+
+          <!-- Ảnh -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Ảnh <span id="asset-count" class="muted small"></span></h3>
+            </div>
+            <div class="upload-row">
+              <button id="btn-open-upload" type="button" class="btn primary">+ Thêm ảnh</button>
+              <span class="muted small">Hoặc kéo thả ảnh thẳng vào khung này.</span>
+            </div>
+            <div id="upload-result" class="upload-result hidden"></div>
+            <div id="asset-grid" class="asset-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Mẫu dùng chung ===== -->
+  <main id="tab-shared" class="tab-page hidden">
+    <div class="card narrow">
+      <div class="card-head">
+        <h2>Mẫu dùng chung <span class="muted small">— áp cho mọi sản phẩm chưa có mẫu riêng</span></h2>
+        <button id="btn-new-shared" class="btn primary">+ Thêm mẫu chung</button>
+      </div>
+      <div id="shared-list"></div>
+    </div>
+  </main>
+
+  <!-- ===== Cài đặt ===== -->
+  <main id="tab-settings" class="tab-page hidden">
+    <div class="card narrow">
+      <div class="card-head"><h2>Cài đặt</h2></div>
+      <form id="settings-form" class="grid-form">
+        <label>Số ảnh mặc định mỗi bài<input name="defaultImageCount" type="number" min="1" max="20" class="input"></label>
+        <label>Cảnh báo khi số ảnh ≥<input name="warnImageCount" type="number" min="1" max="20" class="input"></label>
+        <label>Số ảnh tối đa<input name="maxImageCount" type="number" min="1" max="20" class="input"></label>
+        <label>Không lặp ảnh trong (ngày)<input name="noRepeatAssetDays" type="number" min="0" max="365" class="input"></label>
+        <label>Không lặp mẫu trong (ngày)<input name="noRepeatTemplateDays" type="number" min="0" max="365" class="input"></label>
+        <label>Chiều rộng resize (px)<input name="resizeWidth" type="number" min="400" max="4000" class="input"></label>
+        <label>Chất lượng JPEG<input name="jpegQuality" type="number" min="40" max="100" class="input"></label>
+        <label class="check"><input name="watermarkEnabled" type="checkbox"> Đóng watermark</label>
+        <label>Chữ watermark<input name="watermarkText" class="input"></label>
+        <label>Vị trí watermark
+          <select name="watermarkPosition" class="input">
+            <option value="TOP_LEFT">Trên trái</option>
+            <option value="TOP_RIGHT">Trên phải</option>
+            <option value="BOTTOM_LEFT">Dưới trái</option>
+            <option value="BOTTOM_RIGHT">Dưới phải</option>
+          </select>
+        </label>
+        <div class="span-3 row-actions">
+          <button type="submit" class="btn primary">Lưu cài đặt</button>
+        </div>
+      </form>
+      <div id="settings-info" class="muted small info"></div>
+    </div>
+
+    <div class="card narrow">
+      <div class="card-head"><h3>Sao lưu</h3></div>
+      <p class="muted small">Nén dữ liệu và thư mục ảnh vào thư mục backup.</p>
+      <div class="row-actions">
+        <button id="btn-backup" class="btn primary">Sao lưu ngay</button>
+        <span id="backup-msg" class="muted small"></span>
+      </div>
+    </div>
+
+    <div class="card narrow">
+      <div class="card-head"><h3>Selector Facebook <span class="muted small">— chỉ sửa khi Facebook đổi giao diện</span></h3></div>
+      <textarea id="selectors-json" class="input mono" rows="10"></textarea>
+      <div class="row-actions">
+        <button id="btn-save-selectors" class="btn primary">Lưu selector</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Hộp thêm ảnh -->
+  <div id="upload-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
+    <div class="modal">
+      <div class="card-head">
+        <h3 id="upload-modal-title">Thêm ảnh cho <span id="upload-product-name"></span></h3>
+        <button type="button" class="btn sm" id="btn-close-upload" aria-label="Đóng">✕</button>
+      </div>
+
+      <label id="drop-zone" class="drop-zone">
+        <input id="upload-files" type="file" accept="image/*" multiple hidden>
+        <div class="drop-icon" aria-hidden="true">⬆</div>
+        <div><b>Kéo thả ảnh vào đây</b></div>
+        <div class="muted small">hoặc <span class="link">chọn ảnh từ máy</span> · JPG, PNG, WEBP</div>
+      </label>
+
+      <div id="upload-picked" class="picked-grid"></div>
+
+      <div class="modal-row">
+        <input id="upload-group" class="input" placeholder="Nhóm ảnh (tuỳ chọn), ví dụ: bộ sáng">
+      </div>
+
+      <details class="folder-import">
+        <summary class="muted small">Hoặc nhập cả thư mục trên máy chạy backend</summary>
+        <div class="modal-row">
+          <input id="import-path" class="input grow" placeholder="Ví dụ D:/personal/anh/com-ga">
+          <button id="btn-import" type="button" class="btn">Nhập thư mục</button>
+        </div>
+      </details>
+
+      <div id="upload-result" class="upload-result hidden"></div>
+
+      <div class="modal-foot">
+        <span id="upload-summary" class="muted small"></span>
+        <button type="button" class="btn" id="btn-cancel-upload">Đóng</button>
+        <button type="button" class="btn primary" id="btn-do-upload" disabled>Tải lên</button>
+      </div>
+    </div>
+  </div>
+
+
+  <script src="admin.js"></script>
+</body>
+</html>
