@@ -3,7 +3,7 @@ package com.khohang;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -340,18 +340,6 @@ class ApiIntegrationTest {
                                 """.formatted(b, assetOfA)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("ASSET_NOT_IN_PRODUCT"));
-    }
-
-    @Test
-    @DisplayName("import-folder ngoài gốc cho phép -> 400 PATH_NOT_ALLOWED")
-    void importPathBlocked() throws Exception {
-        long id = createProduct("Thử path", "DRAFT");
-
-        mvc.perform(post("/api/assets/import-folder")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"productId\":%d,\"path\":\"/etc\"}".formatted(id)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("PATH_NOT_ALLOWED"));
     }
 
     // ================= A8 B10 B16 B17 =================

@@ -15,7 +15,9 @@ COPY pom.xml .
 RUN mvn -B -ntp dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -ntp clean package -DskipTests \
+# maven.test.skip: bỏ qua cả BIÊN DỊCH lẫn chạy test, để lỗi trong code test
+# không làm hỏng việc build image. Chạy test riêng bằng: mvn test
+RUN mvn -B -ntp clean package -Dmaven.test.skip=true \
  && mv target/*.jar /build/app.jar
 
 

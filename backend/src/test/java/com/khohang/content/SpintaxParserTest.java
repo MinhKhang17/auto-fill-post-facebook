@@ -19,8 +19,10 @@ class SpintaxParserTest {
     @DisplayName("{a|b} ra a hoặc b, và cả hai đều xuất hiện khi chạy nhiều lần")
     void twoBranches() {
         Set<String> seen = new HashSet<>();
+        // Một Random dùng chung: new Random(i) với seed liên tiếp cho nextInt(2) đầu tiên gần như luôn cùng giá trị
+        Random rnd = new Random(42);
         for (int i = 0; i < 200; i++) {
-            String out = parser.render("{a|b}", new Random(i));
+            String out = parser.render("{a|b}", rnd);
             assertTrue(out.equals("a") || out.equals("b"), "ra ngoài tập mong đợi: " + out);
             seen.add(out);
         }
@@ -31,8 +33,10 @@ class SpintaxParserTest {
     @DisplayName("{a|{b|c}} lồng nhau ra a, b hoặc c")
     void nested() {
         Set<String> seen = new HashSet<>();
+        // Một Random dùng chung: new Random(i) với seed liên tiếp cho nextInt(2) đầu tiên gần như luôn cùng giá trị
+        Random rnd = new Random(42);
         for (int i = 0; i < 400; i++) {
-            String out = parser.render("{a|{b|c}}", new Random(i));
+            String out = parser.render("{a|{b|c}}", rnd);
             assertTrue(Set.of("a", "b", "c").contains(out), "ra ngoài tập mong đợi: " + out);
             seen.add(out);
         }
@@ -43,8 +47,10 @@ class SpintaxParserTest {
     @DisplayName("x{|y} — nhánh rỗng là hợp lệ, ra x hoặc xy")
     void emptyBranch() {
         Set<String> seen = new HashSet<>();
+        // Một Random dùng chung: new Random(i) với seed liên tiếp cho nextInt(2) đầu tiên gần như luôn cùng giá trị
+        Random rnd = new Random(42);
         for (int i = 0; i < 200; i++) {
-            seen.add(parser.render("x{|y}", new Random(i)));
+            seen.add(parser.render("x{|y}", rnd));
         }
         assertEquals(Set.of("x", "xy"), seen);
     }
