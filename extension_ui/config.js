@@ -4,7 +4,7 @@
 // VPS: "http://<IP-VPS>:8081". manifest.json đã cho phép mọi máy ở cổng 8081
 // (http://*:8081/*); đổi sang tên miền/cổng khác thì thêm vào "host_permissions".
 const ENV = {
-  BACKEND_URL: "http://localhost:8081",
+  BACKEND_URL: "https://moms-bedford-acoustic-consolidation.trycloudflare.com/",
 
   ENDPOINTS: {
     HEALTH:      "/api/health",

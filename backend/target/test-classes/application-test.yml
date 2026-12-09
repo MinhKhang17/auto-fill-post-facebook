@@ -1,0 +1,19 @@
+# Cấu hình riêng cho test: H2 trong RAM, ảnh ghi vào target/ để `mvn clean` dọn luôn.
+spring:
+  datasource:
+    url: jdbc:h2:mem:khotest;DB_CLOSE_DELAY=-1
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  image-root: ./target/test-images
+  thumb-dir: ./target/test-images/_thumbs
+  deleted-dir: ./target/test-images/_deleted
+  backup-dir: ./target/test-backup
+  import-allowed-roots:
+    - ./target
+
+logging:
+  level:
+    com.khohang: INFO

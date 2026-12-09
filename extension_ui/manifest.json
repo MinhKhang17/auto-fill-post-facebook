@@ -13,7 +13,8 @@
     "http://localhost:8081/*",
     "http://127.0.0.1:8081/*",
     "http://*:8081/*",
-    "https://auto-fill-post-facebook.onrender.com/*"
+    "https://auto-fill-post-facebook.onrender.com/*",
+    "https://*.trycloudflare.com/*"
   ],
   "background": {
     "service_worker": "background.js"
