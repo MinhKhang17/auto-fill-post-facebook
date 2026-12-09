@@ -1,5 +1,6 @@
 server:
-  port: 8080
+  # Cổng mặc định 8081. Ghi đè bằng biến môi trường PORT nếu cần.
+  port: ${PORT:8081}
 
 spring:
   datasource:
@@ -36,11 +37,16 @@ spring:
 app:
   # Công tắc bảo mật chung. false = TẮT để thử MVP:
   #   - không cần đăng nhập (Spring Security cho qua mọi request)
-  #   - CORS cho mọi origin
   #   - import-folder từ bất kỳ thư mục nào (bỏ qua import-allowed-roots)
   #   - open-folder gọi được từ máy khác
   # Đặt true trước khi đưa backend ra ngoài máy/mạng tin cậy.
   security-enabled: false
+
+  # Chỉ những origin này được gọi /api/** từ trình duyệt (CORS).
+  # ID cố định nhờ "key" trong extension_ui/manifest.json.
+  # Thêm origin khác (vd. https://ten-mien-cua-ban) nếu cần. Để trống = cho tất cả.
+  cors-allowed-origins:
+    - chrome-extension://jeeeapkjhchlgdognhogfnjdkjgelhad
 
   # Thư mục gốc chứa ảnh. DB chỉ lưu đường dẫn tương đối với thư mục này.
   image-root: ./images

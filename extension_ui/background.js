@@ -63,9 +63,16 @@ function sendToTab(tabId, message) {
 
 // Tìm tab Facebook đang mở. Nếu chưa có thì mở — hợp lệ vì người dùng vừa bấm nút.
 async function resolveFacebookTab() {
+  // 1. Tab đang xem trong cửa sổ đang dùng — nếu là Facebook thì điền luôn tại đó,
+  //    không đổi tab, không tải lại trang (giữ nguyên khung đăng đang mở).
+  const [current] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (current && /^https:\/\/([a-z0-9-]+\.)*facebook\.com\//i.test(current.url || "")) {
+    return current;
+  }
+
+  // 2. Tab Facebook khác đang mở: ưu tiên tab đang hiện trong cửa sổ của nó
   const tabs = await chrome.tabs.query({ url: ["https://*.facebook.com/*"] });
   const existing = tabs.find((t) => t.active) || tabs[0];
-
   if (existing) {
     await chrome.tabs.update(existing.id, { active: true });
     return existing;
@@ -132,7 +139,34 @@ async function confirmDraft(payload, result) {
   }
 }
 
+// Tải byte ảnh cho content.js. Chạy ở đây để request mang origin của extension
+// (backend chỉ cho phép origin này) và không bị chặn mixed content trên Facebook.
+async function fetchImageAsBase64(url) {
+  const { backendUrl } = await getRuntimeConfig();
+  // Chỉ tải ảnh từ chính backend của mình
+  if (!url.startsWith(backendUrl + "/")) {
+    return { ok: false, error: "Địa chỉ ảnh không thuộc backend" };
+  }
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return { ok: false, error: `Tải ảnh lỗi HTTP ${res.status}` };
+    const buf = new Uint8Array(await res.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < buf.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    }
+    return { ok: true, mime: res.headers.get("Content-Type") || "image/jpeg", base64: btoa(bin) };
+  } catch (e) {
+    return { ok: false, error: e.message || "Không tải được ảnh" };
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.type === "FETCH_IMAGE") {
+    fetchImageAsBase64(msg.url).then(sendResponse);
+    return true;
+  }
+
   if (msg.type === "MANUAL_FILL_REQUEST") {
     (async () => {
       const res = await dispatchFill(msg.payload);

@@ -3,15 +3,17 @@
   "name": "Kho Hàng FB — Điền Bài Bán Hàng",
   "version": "1.1.0",
   "description": "Kết nối backend local để bốc nội dung và ảnh từ kho, điền vào khung đăng bài Facebook. Bạn tự bấm Đăng.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyHZadkdqh62RQxeJqaP8INar6EQnPDfr3lruQU9x0Raz3m7tdSqACVuwico19zvOp8adLZcmEqCmgU/F3XUCRdAWjqleO/4yHj7UeoM6S+u4FytmeBIotYzOcfk+OKjTHQT8xyXJYDqppPInXyIcgNL8Dh8EdReidCEp0Y54e3LI+YBdY/6L52XWO2aBeT/FCK58gHhJ8IvdJa57Wq+aGPx4FrQ+2VeX3uDzaAEnO1SjCiHz1szgU43fb/Mu8NZbtMn763aWLD5sKEXi83BtkgoRfzMoxMJ5WIJfBc+/DmjuCAU+1ZO4qaqfN1HXbx3Y5gYJhWbQDikjzqjhjZya6wIDAQAB",
   "permissions": [
     "scripting",
     "storage",
     "clipboardWrite"
   ],
   "host_permissions": [
-    "https://*.facebook.com/*",
-    "http://localhost:8080/*",
-    "http://127.0.0.1:8080/*"
+    "http://localhost:8081/*",
+    "http://127.0.0.1:8081/*",
+    "http://*:8081/*",
+    "https://auto-fill-post-facebook.onrender.com/*"
   ],
   "background": {
     "service_worker": "background.js"

@@ -39,12 +39,14 @@
 
       <div id="detail-body" class="hidden">
         <!-- Thông tin -->
-        <div class="card">
+        <div class="card collapsible" data-collapse-key="info">
           <div class="card-head">
             <h2 id="detail-title">Sản phẩm mới</h2>
             <span id="detail-readiness" class="badge"></span>
+            <span class="grow"></span>
+            <button type="button" class="btn sm btn-collapse" aria-expanded="true">Thu gọn</button>
           </div>
-          <form id="product-form" class="grid-form">
+          <form id="product-form" class="grid-form card-body">
             <label>Tên<input name="name" class="input" required maxlength="200"></label>
             <label>Loại
               <select name="type" class="input">
@@ -62,7 +64,6 @@
             </label>
             <label class="span-3">Ghi chú<textarea name="note" class="input" rows="2" maxlength="2000"></textarea></label>
             <div class="span-3 row-actions">
-              <button type="submit" class="btn primary">Lưu sản phẩm</button>
               <button type="button" id="btn-delete-product" class="btn danger">Xoá sản phẩm</button>
             </div>
           </form>
@@ -70,24 +71,27 @@
 
         <div id="detail-extra">
           <!-- Thuộc tính -->
-          <div class="card">
+          <div class="card collapsible" data-collapse-key="attrs">
             <div class="card-head">
               <h3>Thông tin sản phẩm <span class="muted small">— ví dụ: giá, khu vực, số lượng. Dùng trong mẫu bài bằng <code>{{gia}}</code>; <code>{{ten}}</code> là tên sản phẩm. Sửa được nhanh trong popup.</span></h3>
+              <span id="attr-key-error" class="attr-key-error hidden">Có tên gọi sai: không dấu, không khoảng trắng (vd: gia, khu_vuc)</span>
+              <button type="button" class="btn sm btn-collapse" aria-expanded="true">Thu gọn</button>
             </div>
+            <div class="card-body">
             <table class="attr-table">
               <thead><tr><th>Tên gọi trong mẫu (a-z, 0-9, _ — ví dụ so_luong)</th><th>Giá trị</th><th></th></tr></thead>
               <tbody id="attr-rows"></tbody>
             </table>
             <div class="row-actions">
               <button id="btn-add-attr" class="btn">+ Thêm dòng</button>
-              <button id="btn-save-attrs" class="btn primary">Lưu thông tin</button>
+            </div>
             </div>
           </div>
 
           <!-- Mẫu bài -->
           <div class="card">
             <div class="card-head">
-              <h3>Mẫu bài viết <span class="muted small">— mỗi mẫu là một câu hoàn chỉnh, tự lưu khi gõ</span></h3>
+              <h3>Mẫu bài viết <span class="muted small">— mỗi mẫu là một câu hoàn chỉnh; bấm vào mẫu để sửa</span></h3>
               <button id="btn-new-template" class="btn primary">+ Thêm mẫu</button>
             </div>
             <div id="template-list"></div>
@@ -105,6 +109,13 @@
             <div id="upload-result" class="upload-result hidden"></div>
             <div id="asset-grid" class="asset-grid"></div>
           </div>
+        </div>
+
+        <!-- Nút lưu duy nhất -->
+        <div class="save-bar">
+          <span id="dirty-indicator" class="dirty-indicator hidden">● Chưa lưu</span>
+          <span id="save-hint" class="muted small grow">Tên, trạng thái, thông tin sản phẩm và mẫu bài được lưu cùng một lần. Ảnh lưu ngay khi tải lên.</span>
+          <button type="button" id="btn-save-all" class="btn primary lg">Lưu thông tin sản phẩm</button>
         </div>
       </div>
     </section>
@@ -209,6 +220,43 @@
     </div>
   </div>
 
+
+  <!-- Loading đồng hồ cát -->
+  <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
+    <div class="loading-box">
+      <svg class="hourglass" viewBox="0 0 120 150" width="72" height="90" aria-hidden="true">
+        <defs>
+          <clipPath id="hg-top-clip"><path d="M 24 19 L 96 19 L 96 42 C 96 60, 67 66, 63 75 L 57 75 C 53 66, 24 60, 24 42 Z"/></clipPath>
+          <clipPath id="hg-bot-clip"><path d="M 57 75 L 63 75 C 67 84, 96 90, 96 108 L 96 131 L 24 131 L 24 108 C 24 90, 53 84, 57 75 Z"/></clipPath>
+        </defs>
+        <path d="M 24 19 L 96 19 L 96 42 C 96 60, 67 66, 64 75 C 67 84, 96 90, 96 108 L 96 131 L 24 131 L 24 108 C 24 90, 53 84, 56 75 C 53 66, 24 60, 24 42 Z" fill="#EAEAEA"/>
+        <g clip-path="url(#hg-top-clip)"><path class="hg-top" d="M 28 38 C 44 33, 66 44, 92 48 L 92 75 L 28 75 Z"/></g>
+        <rect class="hg-stream" x="57.5" y="74" width="5" height="57" rx="2"/>
+        <g clip-path="url(#hg-bot-clip)"><path class="hg-bottom" d="M 28 113 C 48 117, 72 117, 92 113 L 92 131 L 28 131 Z"/></g>
+        <rect class="hg-bar" x="16" y="7" width="88" height="10" rx="5"/>
+        <rect class="hg-bar" x="16" y="133" width="88" height="10" rx="5"/>
+      </svg>
+      <p id="loading-text">Đang tải...</p>
+    </div>
+  </div>
+
+  <!-- Cảnh báo thoát khi chưa lưu -->
+  <div id="unsaved-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
+    <div class="modal confirm-modal">
+      <div class="confirm-head">
+        <span class="confirm-icon" aria-hidden="true">!</span>
+        <div>
+          <h3 id="unsaved-title">Chưa lưu thay đổi</h3>
+          <p class="muted">Thông tin sẽ mất khi thoát, bạn có muốn lưu?</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btn-unsaved-stay">Ở lại</button>
+        <button type="button" class="btn danger" id="btn-unsaved-discard">Thoát không lưu</button>
+        <button type="button" class="btn primary" id="btn-unsaved-save">Lưu &amp; thoát</button>
+      </div>
+    </div>
+  </div>
 
   <script src="admin.js"></script>
 </body>

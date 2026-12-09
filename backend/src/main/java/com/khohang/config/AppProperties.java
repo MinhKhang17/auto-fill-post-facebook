@@ -23,6 +23,13 @@ public class AppProperties {
      */
     private boolean securityEnabled = false;
 
+    /**
+     * Origin được phép gọi /api/** từ trình duyệt (CORS), ví dụ
+     * chrome-extension://<id>. Hỗ trợ mẫu có dấu * (allowedOriginPatterns).
+     * Để trống = cho mọi origin (chỉ nên dùng khi chạy thử trên máy).
+     */
+    private List<String> corsAllowedOrigins = new ArrayList<>();
+
     private int resizeWidth = 1200;
     private int jpegQuality = 80;
 
@@ -40,6 +47,9 @@ public class AppProperties {
 
     public List<String> getImportAllowedRoots() { return importAllowedRoots; }
     public void setImportAllowedRoots(List<String> v) { this.importAllowedRoots = v; }
+
+    public List<String> getCorsAllowedOrigins() { return corsAllowedOrigins; }
+    public void setCorsAllowedOrigins(List<String> v) { this.corsAllowedOrigins = v; }
 
     public boolean isSecurityEnabled() { return securityEnabled; }
     public void setSecurityEnabled(boolean v) { this.securityEnabled = v; }

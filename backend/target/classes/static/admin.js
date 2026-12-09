@@ -90,6 +90,89 @@
     }
   }
 
+  // ---------- Loading đồng hồ cát ----------
+  // Chỉ hiện nếu việc kéo dài quá 150 ms, để thao tác nhanh không bị nháy.
+
+  let loadingCount = 0, loadingTimer = null;
+  function showLoading(text) {
+    $("#loading-text").textContent = text || "Đang tải...";
+    if (++loadingCount === 1) {
+      clearTimeout(loadingTimer);
+      loadingTimer = setTimeout(() => $("#loading-overlay").classList.remove("hidden"), 150);
+    }
+  }
+  function hideLoading() {
+    loadingCount = Math.max(0, loadingCount - 1);
+    if (!loadingCount) {
+      clearTimeout(loadingTimer);
+      $("#loading-overlay").classList.add("hidden");
+    }
+  }
+  async function withLoading(text, fn) {
+    showLoading(text);
+    try { return await fn(); } finally { hideLoading(); }
+  }
+
+  // ---------- Trạng thái "chưa lưu" ----------
+
+  let dirty = false;
+  function setDirty(v) {
+    dirty = !!v;
+    $("#dirty-indicator").classList.toggle("hidden", !dirty);
+    $(".save-bar").classList.toggle("is-dirty", dirty);
+  }
+
+  window.addEventListener("beforeunload", (e) => {
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+
+  // Hỏi trước khi rời sản phẩm đang sửa. Trả về true nếu được phép đi tiếp.
+  function confirmLeave() {
+    if (!dirty) return Promise.resolve(true);
+    const modal = $("#unsaved-modal");
+    modal.classList.remove("hidden");
+    $("#btn-unsaved-save").focus();
+    return new Promise((resolve) => {
+      const done = async (choice) => {
+        modal.classList.add("hidden");
+        modal.removeEventListener("click", onClick);
+        document.removeEventListener("keydown", onKey);
+        if (choice === "discard") { setDirty(false); resolve(true); }
+        else if (choice === "save") resolve(await saveAll());
+        else resolve(false);
+      };
+      const onClick = (e) => {
+        if (e.target.id === "unsaved-modal" || e.target.id === "btn-unsaved-stay") done("stay");
+        else if (e.target.id === "btn-unsaved-discard") done("discard");
+        else if (e.target.id === "btn-unsaved-save") done("save");
+      };
+      const onKey = (e) => { if (e.key === "Escape") done("stay"); };
+      modal.addEventListener("click", onClick);
+      document.addEventListener("keydown", onKey);
+    });
+  }
+
+  // ---------- Thẻ thu gọn được ----------
+
+  $$(".card.collapsible").forEach((card) => {
+    const key = "kho.collapse." + card.dataset.collapseKey;
+    const btn = $(".btn-collapse", card);
+    const apply = (collapsed) => {
+      card.classList.toggle("collapsed", collapsed);
+      btn.textContent = collapsed ? "Mở rộng" : "Thu gọn";
+      btn.setAttribute("aria-expanded", String(!collapsed));
+    };
+    try { apply(localStorage.getItem(key) === "1"); } catch (_) { apply(false); }
+    btn.addEventListener("click", () => {
+      const collapsed = !card.classList.contains("collapsed");
+      apply(collapsed);
+      try { localStorage.setItem(key, collapsed ? "1" : "0"); } catch (_) { /* bỏ qua */ }
+    });
+    card._expand = () => apply(false);
+  });
+
   // ---------- Tabs ----------
 
   $$(".tab").forEach((btn) => btn.addEventListener("click", () => {
@@ -144,9 +227,12 @@
       </li>`).join("");
   }
 
-  $("#product-list").addEventListener("click", (e) => {
+  $("#product-list").addEventListener("click", async (e) => {
     const li = e.target.closest("li[data-id]");
-    if (li) openProduct(Number(li.dataset.id));
+    if (!li) return;
+    const id = Number(li.dataset.id);
+    if (current && current.id === id) return;
+    if (await confirmLeave()) openProduct(id);
   });
 
   $("#search").addEventListener("input", () => {
@@ -158,7 +244,7 @@
   // ---------- Chi tiết sản phẩm ----------
 
   async function openProduct(id) {
-    const d = await run(() => api(`/api/products/${id}`));
+    const d = await withLoading("Đang tải sản phẩm...", () => run(() => api(`/api/products/${id}`)));
     if (!d) return;
     current = d;
     renderDetail();
@@ -169,9 +255,12 @@
     current = null;
     renderDetail();
     renderProductList();
+    $("#product-form").closest(".card")._expand();
     $("#product-form").name.focus();
   }
-  $("#btn-new-product").addEventListener("click", newProduct);
+  $("#btn-new-product").addEventListener("click", async () => {
+    if (await confirmLeave()) newProduct();
+  });
 
   function renderDetail() {
     $("#detail-empty").classList.add("hidden");
@@ -196,6 +285,11 @@
     }
     $("#btn-delete-product").classList.toggle("hidden", !current);
     $("#detail-extra").classList.toggle("hidden", !current);
+    $("#btn-save-all").textContent = current ? "Lưu thông tin sản phẩm" : "Tạo sản phẩm";
+    $("#save-hint").textContent = current
+      ? "Tên, trạng thái, thông tin sản phẩm và mẫu bài được lưu cùng một lần. Ảnh lưu ngay khi tải lên."
+      : "Tạo sản phẩm trước, sau đó thêm thông tin, mẫu bài và ảnh.";
+    setDirty(false);
     if (!current) return;
 
     renderAttrs(current.attributes || {});
@@ -203,55 +297,153 @@
     renderAssets();
   }
 
-  $("#product-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const f = e.target;
+  // ---------- Lưu một lần: sản phẩm + thông tin + mẫu bài ----------
+
+  let saving = null;
+  function saveAll() {
+    if (!saving) saving = doSaveAll().finally(() => { saving = null; });
+    return saving;
+  }
+
+  async function doSaveAll() {
+    const f = $("#product-form");
+    if (!f.reportValidity()) {
+      f.closest(".card")._expand();
+      return false;
+    }
+    let attrs = null;
+    if (current) {
+      if (!validateAttrs()) {
+        $("#attr-rows").closest(".card")._expand();
+        toast("Sửa các tên gọi đang báo đỏ trong Thông tin sản phẩm trước khi lưu.", "error");
+        const bad = $("#attr-rows tr.invalid .attr-key");
+        if (bad) bad.focus();
+        return false;
+      }
+      attrs = collectAttrs();
+    }
     const body = {
       name: f.name.value.trim(),
       type: f.type.value,
       status: f.status.value,
       note: f.note.value
     };
-    const saved = await run(
-      () => current
-        ? api(`/api/products/${current.id}`, { method: "PUT", body })
-        : api("/api/products", { method: "POST", body }),
-      current ? "Đã lưu sản phẩm" : "Đã tạo sản phẩm"
-    );
-    if (!saved) return;
-    current = saved;
-    renderDetail();
-    loadProducts();
+    const creating = !current;
+    showLoading(creating ? "Đang tạo sản phẩm..." : "Đang lưu thông tin sản phẩm...");
+    try {
+      if (creating) {
+        current = await api("/api/products", { method: "POST", body });
+      } else {
+        await api(`/api/products/${current.id}`, { method: "PUT", body });
+        await api(`/api/products/${current.id}/attributes`, { method: "PUT", body: attrs });
+        if (productTplBlock) await productTplBlock.saveAll();
+        current = await api(`/api/products/${current.id}`);
+      }
+      renderDetail();
+      loadProducts();
+      toast(creating ? "Đã tạo sản phẩm" : "Đã lưu thông tin sản phẩm", "ok");
+      return true;
+    } catch (e) {
+      console.error(e);
+      toast("Chưa lưu được: " + (e.message || e), "error");
+      return false;
+    } finally {
+      hideLoading();
+    }
+  }
+
+  $("#btn-save-all").addEventListener("click", () => saveAll());
+  $("#product-form").addEventListener("submit", (e) => { e.preventDefault(); saveAll(); });
+  $("#product-form").addEventListener("input", () => setDirty(true));
+  $("#product-form").addEventListener("change", () => setDirty(true));
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !$("#detail-body").classList.contains("hidden")
+        && !$("#tab-products").classList.contains("hidden")) {
+      e.preventDefault();
+      saveAll();
+    }
   });
 
   $("#btn-delete-product").addEventListener("click", async () => {
     if (!current) return;
     if (!confirm(`Xoá "${current.name}"?\nẢnh sẽ được chuyển vào thư mục _deleted, không mất hẳn.`)) return;
-    const ok = await run(() => api(`/api/products/${current.id}`, { method: "DELETE" }), "Đã xoá sản phẩm");
+    const ok = await withLoading("Đang xoá sản phẩm...",
+      () => run(() => api(`/api/products/${current.id}`, { method: "DELETE" }), "Đã xoá sản phẩm"));
     if (ok === undefined) return;
+    setDirty(false);
     current = null;
     $("#detail-body").classList.add("hidden");
     $("#detail-empty").classList.remove("hidden");
     loadProducts();
   });
 
-  async function refreshCurrent() {
+  // Chỉ làm mới phần ảnh và nhãn sẵn sàng, không đụng tới các ô đang sửa dở.
+  async function refreshAssets() {
     if (!current) return;
-    const d = await run(() => api(`/api/products/${current.id}`));
-    if (d) { current = d; renderDetail(); }
+    const id = current.id;
+    const d = await run(() => api(`/api/products/${id}`));
+    if (d && current && current.id === id) {
+      current.assets = d.assets;
+      current.readiness = d.readiness;
+      const badge = $("#detail-readiness");
+      badge.className = "badge " + d.readiness;
+      badge.textContent = READINESS_LABEL[d.readiness] || d.readiness;
+      renderAssets();
+    }
     loadProducts();
   }
 
   // ---------- Thuộc tính ----------
 
+  const KEY_RE = /^[a-z0-9_]{1,50}$/;
+
+  // "Giá bán" -> "gia_ban"
+  function slugKey(str) {
+    return String(str).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[đĐ]/g, "d").toLowerCase().trim()
+      .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 50);
+  }
+
   function attrRow(k = "", v = "") {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td><input class="input mono attr-key" value="${esc(k)}" placeholder="gia"></td>
+      <td><input class="input mono attr-key" value="${esc(k)}" placeholder="gia" spellcheck="false" autocomplete="off"><div class="attr-err"></div></td>
       <td><input class="input attr-val" value="${esc(v)}" placeholder="45"></td>
-      <td><button class="btn sm danger" title="Xoá dòng">✕</button></td>`;
-    $("button", tr).addEventListener("click", () => tr.remove());
+      <td><button type="button" class="btn sm danger attr-del" title="Xoá dòng">✕</button></td>`;
     return tr;
+  }
+
+  // Báo đỏ ngay khi tên gọi có dấu, khoảng trắng, chữ hoa hoặc bị trùng.
+  function validateAttrs() {
+    const seen = new Set();
+    let bad = 0;
+    $$("#attr-rows tr").forEach((tr) => {
+      const k = $(".attr-key", tr).value.trim();
+      let msg = "";
+      if (k && !KEY_RE.test(k)) {
+        const fix = slugKey(k);
+        msg = "Không dùng dấu, khoảng trắng hay chữ hoa." +
+          (fix && fix !== k ? ` Đổi thành <button type="button" class="link-btn attr-fix" data-fix="${esc(fix)}">${esc(fix)}</button>?` : "");
+      } else if (k && seen.has(k)) {
+        msg = "Trùng với một dòng ở trên.";
+      }
+      if (k) seen.add(k);
+      tr.classList.toggle("invalid", !!msg);
+      const err = $(".attr-err", tr);
+      if (err.innerHTML !== msg) err.innerHTML = msg;
+      if (msg) bad++;
+    });
+    $("#attr-key-error").classList.toggle("hidden", !bad);
+    return bad === 0;
+  }
+
+  function collectAttrs() {
+    const map = {};
+    $$("#attr-rows tr").forEach((tr) => {
+      const k = $(".attr-key", tr).value.trim();
+      if (k) map[k] = $(".attr-val", tr).value;
+    });
+    return map;
   }
 
   function renderAttrs(attrs) {
@@ -259,6 +451,7 @@
     tb.innerHTML = "";
     Object.entries(attrs).forEach(([k, v]) => tb.appendChild(attrRow(k, v)));
     if (!tb.children.length) tb.appendChild(attrRow());
+    validateAttrs();
   }
 
   $("#btn-add-attr").addEventListener("click", () => {
@@ -267,20 +460,27 @@
     $(".attr-key", tr).focus();
   });
 
-  $("#btn-save-attrs").addEventListener("click", async () => {
-    const map = {};
-    for (const tr of $$("#attr-rows tr")) {
-      const k = $(".attr-key", tr).value.trim();
-      const v = $(".attr-val", tr).value;
-      if (!k) continue;
-      if (!/^[a-z0-9_]{1,50}$/.test(k)) {
-        toast(`Khoá "${k}" không hợp lệ: chỉ dùng a-z, 0-9 và _ (không dấu, không cách).`, "error");
-        return;
-      }
-      map[k] = v;
+  $("#attr-rows").addEventListener("input", () => {
+    validateAttrs();
+    setDirty(true);
+  });
+  $("#attr-rows").addEventListener("click", (e) => {
+    const fix = e.target.closest(".attr-fix");
+    if (fix) {
+      const input = $(".attr-key", fix.closest("tr"));
+      input.value = fix.dataset.fix;
+      validateAttrs();
+      setDirty(true);
+      input.focus();
+    } else if (e.target.closest(".attr-del")) {
+      e.target.closest("tr").remove();
+      if (!$("#attr-rows tr")) $("#attr-rows").appendChild(attrRow());
+      validateAttrs();
+      setDirty(true);
+    } else {
+      return;
     }
-    const r = await run(() => api(`/api/products/${current.id}/attributes`, { method: "PUT", body: map }), "Đã lưu thông tin sản phẩm");
-    if (r) current.attributes = r;
+    if (productTplBlock) productTplBlock.refreshAttrs();
   });
 
   // ---------- Mẫu bài: câu hoàn chỉnh + thẻ thông tin kéo thả ----------
@@ -433,6 +633,8 @@
    * opts.getAttrs() -> { khoa: giá trị } đang có
    * opts.createPath -> endpoint POST khi tạo mẫu mới
    * opts.onChange() -> gọi sau khi lưu/xoá (cập nhật danh sách, nhãn sẵn sàng...)
+   * opts.deferred   -> true: không tự lưu, chỉ đánh dấu "chưa lưu" (opts.onDirty)
+   *                    và lưu hết khi gọi saveAll()
    */
   function createTemplateBlock(root, opts) {
     root.innerHTML = `
@@ -452,8 +654,8 @@
     const palette = $(".palette-chips", root);
     const previewText = $(".tpl-preview-text", root);
     const previewMeta = $(".preview-meta", root);
-    let previewIdx = 0;
     let lastEditor = null;
+    let pendingDeletes = [];   // id mẫu đã bỏ, chờ bấm Lưu (chế độ deferred)
     let dragged = null;   // thẻ đang kéo bên trong ô soạn (di chuyển), null = kéo từ dãy thẻ (chép)
 
     function rows() { return $$(".tpl-row", list); }
@@ -466,16 +668,50 @@
          </button>`).join("");
     }
 
-    function renderPreview(advance) {
+    function activeRow() {
+      return $(".tpl-row.is-active", list) || rows()[0] || null;
+    }
+
+    function updateLabels() {
       const all = rows();
-      if (!all.length) {
+      all.forEach((r, i) => {
+        const state = r.classList.contains("is-active") ? " · Đang sửa"
+          : r.classList.contains("is-collapsed") ? " · Thu gọn (bấm để sửa)" : "";
+        $(".tpl-label", r).textContent = `Mẫu ${i + 1}${state}`;
+      });
+    }
+
+    // Mẫu đang sửa nổi bật, các mẫu khác mờ đi và thu gọn.
+    function setActive(row, focus) {
+      const all = rows();
+      all.forEach((r) => {
+        r.classList.toggle("is-active", r === row);
+        r.classList.toggle("is-collapsed", r !== row && all.length > 1);
+      });
+      updateLabels();
+      if (row) lastEditor = $(".tpl-editor", row);
+      renderPreview();
+      if (focus && row) {
+        const ed = $(".tpl-editor", row);
+        ed.focus();
+        const r = document.createRange();
+        r.selectNodeContents(ed);
+        r.collapse(false);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+    }
+
+    function renderPreview() {
+      const all = rows();
+      const row = activeRow();
+      if (!row) {
         previewText.innerHTML = `<span class="muted">Chưa có mẫu nào.</span>`;
         previewMeta.textContent = "";
         return;
       }
-      if (advance) previewIdx = (previewIdx + 1) % all.length;
-      if (previewIdx >= all.length) previewIdx = 0;
-      const row = all[previewIdx];
+      const previewIdx = all.indexOf(row);
       const title = serializeEditor($(".tpl-editor", row));
       const tags = $(".tpl-hashtags", row).value.trim();
       const attrs = { ...(opts.getAttrs() || {}), ten: opts.getName() || "" };
@@ -496,19 +732,18 @@
       previewText.innerHTML = html +
         (missing.size ? `<span class="warn">⚠ Chưa có giá trị: ${[...missing].map((k) => esc(tokenLabel(k))).join(", ")} — sẽ để trống khi đăng.</span>` : "");
       previewMeta.innerHTML = `Mẫu ${previewIdx + 1}/${all.length} · ${plain.length} ký tự · <b>Chữ đậm</b> = thông tin sản phẩm`;
-      all.forEach((r, i) => r.classList.toggle("previewing", i === previewIdx));
     }
 
     function addRow(tpl) {
       const row = document.createElement("div");
       row.className = "tpl-row";
       row.innerHTML = `
+        <div class="tpl-row-head"><span class="tpl-label"></span><span class="muted small tpl-meta"></span></div>
         <div class="tpl-editor input" contenteditable="true" role="textbox" aria-multiline="true"
              data-placeholder="Viết câu hoàn chỉnh, ví dụ: Mới ra lò … giá … — kéo thẻ thông tin vào"></div>
         <div class="tpl-row-foot">
           <input class="input tpl-hashtags" placeholder="#hashtag #khac">
           <label class="check small"><input type="checkbox" class="tpl-enabled"> Đang dùng</label>
-          <span class="muted small tpl-meta"></span>
           <button type="button" class="btn sm danger tpl-del" aria-label="Xoá mẫu">✕</button>
         </div>`;
       const editor = $(".tpl-editor", row);
@@ -529,26 +764,49 @@
       }
       syncMeta();
 
-      async function save() {
+      // Gửi mẫu lên backend. Lỗi thì ném ra để người gọi biết.
+      async function commit() {
         const title = serializeEditor(editor).trim();
-        if (!title) { syncMeta("Mẫu đang trống"); return; }
+        const num = rows().indexOf(row) + 1;
+        if (!title) {
+          if (!saved) { row._dirty = false; row.classList.remove("dirty"); return; }   // mẫu mới để trống: bỏ qua
+          syncMeta("Mẫu đang trống");
+          throw new Error(`Mẫu ${num} đang trống. Viết nội dung hoặc bấm ✕ để xoá mẫu.`);
+        }
         const body = { title, hashtags: tags.value, enabled: enabled.checked };
         syncMeta("Đang lưu…");
         try {
           saved = saved
             ? await api(`/api/templates/${saved.id}`, { method: "PUT", body })
             : await api(opts.createPath, { method: "POST", body });
-          syncMeta("Đã lưu");
-          opts.onChange && opts.onChange();
         } catch (e) {
           syncMeta("Lưu lỗi");
+          throw new Error(`Mẫu ${num}: ${e.message}`);
+        }
+        row._dirty = false;
+        row.classList.remove("dirty");
+        syncMeta("Đã lưu");
+      }
+      row._commit = commit;
+
+      async function save() {
+        try {
+          await commit();
+          opts.onChange && opts.onChange();
+        } catch (e) {
           toast(e.message, "error");
         }
       }
-      // Tự lưu sau khi ngừng gõ 0,8 giây; các lần lưu chạy nối tiếp nhau.
+      // Chế độ deferred: chỉ đánh dấu chưa lưu. Còn lại: tự lưu sau 0,8 giây ngừng gõ.
       function scheduleSave() {
         renderPreview();
+        row._dirty = true;
+        row.classList.add("dirty");
         syncMeta("Chưa lưu");
+        if (opts.deferred) {
+          opts.onDirty && opts.onDirty();
+          return;
+        }
         clearTimeout(timer);
         timer = setTimeout(() => { saving = saving.then(save); }, 800);
       }
@@ -557,9 +815,15 @@
       editor.addEventListener("input", scheduleSave);
       editor.addEventListener("focus", () => {
         lastEditor = editor;
-        previewIdx = rows().indexOf(row);
-        renderPreview();
+        if (!row.classList.contains("is-active")) setActive(row);
       });
+      // Bấm vào mẫu đang thu gọn thì mở mẫu đó ra để sửa
+      row.addEventListener("click", (e) => {
+        if (!row.classList.contains("is-collapsed")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setActive(row, true);
+      }, true);
       // Dán chữ thuần, giữ xuống dòng
       editor.addEventListener("paste", (e) => {
         e.preventDefault();
@@ -570,14 +834,25 @@
 
       $(".tpl-del", row).addEventListener("click", async () => {
         clearTimeout(timer);
+        const wasActive = row.classList.contains("is-active");
+        const idx = rows().indexOf(row);
         if (saved) {
-          if (!confirm("Xoá mẫu này?")) return;
-          const ok = await run(() => api(`/api/templates/${saved.id}`, { method: "DELETE" }), "Đã xoá mẫu");
-          if (ok === undefined) return;
+          if (opts.deferred) {
+            if (!confirm("Bỏ mẫu này? Mẫu sẽ bị xoá khi bấm Lưu thông tin sản phẩm.")) return;
+            pendingDeletes.push(saved.id);
+          } else {
+            if (!confirm("Xoá mẫu này?")) return;
+            const ok = await run(() => api(`/api/templates/${saved.id}`, { method: "DELETE" }), "Đã xoá mẫu");
+            if (ok === undefined) return;
+          }
         }
         row.remove();
-        renderPreview();
-        opts.onChange && opts.onChange();
+        const rest = rows();
+        if (wasActive && rest.length) setActive(rest[Math.min(idx, rest.length - 1)]);
+        else if (rest.length) setActive(activeRow());
+        else renderPreview();
+        if (opts.deferred) { if (saved) opts.onDirty && opts.onDirty(); }
+        else opts.onChange && opts.onChange();
       });
 
       list.appendChild(row);
@@ -588,7 +863,8 @@
     palette.addEventListener("click", (e) => {
       const b = e.target.closest(".palette-chip");
       if (!b) return;
-      const editor = lastEditor && document.contains(lastEditor) ? lastEditor : $(".tpl-editor", list);
+      const ar = activeRow();
+      const editor = ar ? $(".tpl-editor", ar) : null;
       if (!editor) { toast("Thêm một mẫu trước đã.", "error"); return; }
       const sel = window.getSelection();
       const range = sel.rangeCount ? sel.getRangeAt(0) : null;
@@ -627,6 +903,8 @@
       dragged = null;
     });
     list.addEventListener("dragover", (e) => {
+      const overRow = e.target.closest(".tpl-row");
+      if (overRow && overRow.classList.contains("is-collapsed")) setActive(overRow);
       const editor = e.target.closest(".tpl-editor");
       if (!editor) return;
       e.preventDefault();
@@ -656,23 +934,38 @@
       if (fromRow && fromRow !== toRow) fromRow._scheduleSave();
     });
 
-    $(".btn-next", root).addEventListener("click", () => renderPreview(true));
+    // "Sinh bản khác": chuyển sang mẫu kế tiếp (mẫu đó thành mẫu đang sửa)
+    $(".btn-next", root).addEventListener("click", () => {
+      const all = rows();
+      if (!all.length) return;
+      setActive(all[(all.indexOf(activeRow()) + 1) % all.length]);
+    });
 
     return {
       load(templates) {
         list.innerHTML = "";
-        previewIdx = 0;
         lastEditor = null;
+        pendingDeletes = [];
         (templates || []).forEach((t) => addRow(t));
         renderPalette();
-        renderPreview();
+        if (rows().length) setActive(rows()[0]);
+        else renderPreview();
       },
       add() {
         const row = addRow(null);
-        previewIdx = rows().length - 1;
-        renderPreview();
-        $(".tpl-editor", row).focus();
+        setActive(row, true);
       },
+      // Lưu mọi thay đổi đang chờ (xoá trước, rồi tới mẫu sửa/mới). Lỗi thì ném ra.
+      async saveAll() {
+        while (pendingDeletes.length) {
+          await api(`/api/templates/${pendingDeletes[0]}`, { method: "DELETE" });
+          pendingDeletes.shift();
+        }
+        for (const r of rows()) {
+          if (r._dirty) await r._commit();
+        }
+      },
+      isDirty() { return pendingDeletes.length > 0 || rows().some((r) => r._dirty); },
       refreshAttrs() { renderPalette(); renderPreview(); }
     };
   }
@@ -682,7 +975,7 @@
     const map = {};
     $$("#attr-rows tr").forEach((tr) => {
       const k = $(".attr-key", tr).value.trim();
-      if (/^[a-z0-9_]{1,50}$/.test(k)) map[k] = $(".attr-val", tr).value;
+      if (KEY_RE.test(k)) map[k] = $(".attr-val", tr).value;
     });
     return map;
   }
@@ -694,7 +987,8 @@
         getName: () => $("#product-form").elements["name"].value || (current && current.name) || "",
         getAttrs: liveAttrs,
         get createPath() { return `/api/products/${current.id}/templates`; },
-        onChange: () => loadProducts()
+        deferred: true,
+        onDirty: () => setDirty(true)
       });
     }
     productTplBlock.load(current.templates || []);
@@ -702,7 +996,6 @@
 
   $("#btn-new-template").addEventListener("click", () => productTplBlock && productTplBlock.add());
   $("#attr-rows").addEventListener("input", () => productTplBlock && productTplBlock.refreshAttrs());
-  $("#attr-rows").addEventListener("click", () => setTimeout(() => productTplBlock && productTplBlock.refreshAttrs(), 0));
   $("#product-form").addEventListener("input", () => productTplBlock && productTplBlock.refreshAttrs());
 
   // ---------- Ảnh ----------
@@ -744,17 +1037,17 @@
 
     if (btn.dataset.act === "toggle") {
       const r = await run(() => api(`/api/assets/${id}`, { method: "PUT", body: { enabled: !a.enabled } }));
-      if (r) refreshCurrent();
+      if (r) refreshAssets();
     } else if (btn.dataset.act === "delete") {
       if (!confirm(`Xoá ảnh ${a.fileName}?`)) return;
       const ok = await run(() => api(`/api/assets/${id}`, { method: "DELETE" }), "Đã xoá ảnh");
-      if (ok !== undefined) refreshCurrent();
+      if (ok !== undefined) refreshAssets();
     } else {
       const to = btn.dataset.act === "left" ? idx - 1 : idx + 1;
       const ids = assets.map((x) => x.id);
       [ids[idx], ids[to]] = [ids[to], ids[idx]];
       const ok = await run(() => api(`/api/products/${current.id}/assets/order`, { method: "PUT", body: { assetIds: ids } }));
-      if (ok !== undefined) refreshCurrent();
+      if (ok !== undefined) refreshAssets();
     }
   });
 
@@ -879,13 +1172,14 @@
     if (g) form.append("groupName", g);
     btn.disabled = true;
     btn.textContent = "Đang tải lên...";
-    const r = await run(() => api(`/api/products/${current.id}/assets`, { method: "POST", form }));
+    const r = await withLoading(`Đang tải lên ${pickedFiles.length} ảnh...`,
+      () => run(() => api(`/api/products/${current.id}/assets`, { method: "POST", form })));
     if (r) {
       pickedFiles.forEach((p) => URL.revokeObjectURL(p.url));
       pickedFiles = [];
       renderPicked();
       showImportResult(r);
-      refreshCurrent();
+      refreshAssets();
       if (!r.duplicates.length && !r.rejected.length) {
         toast(`Đã thêm ${r.added.length} ảnh`, "ok");
         closeUploadModal();
@@ -898,12 +1192,11 @@
   $("#btn-import").addEventListener("click", async () => {
     const path = $("#import-path").value.trim();
     if (!path) { toast("Nhập đường dẫn thư mục trước.", "error"); return; }
-    toast("Đang nhập ảnh từ thư mục...");
-    const r = await run(() => api("/api/assets/import-folder", {
+    const r = await withLoading("Đang nhập ảnh từ thư mục...", () => run(() => api("/api/assets/import-folder", {
       method: "POST",
       body: { productId: current.id, path, groupName: $("#upload-group").value.trim() || null }
-    }));
-    if (r) { showImportResult(r); refreshCurrent(); }
+    })));
+    if (r) { showImportResult(r); refreshAssets(); }
   });
 
   // ---------- Mẫu dùng chung ----------
@@ -984,14 +1277,14 @@
     body.watermarkEnabled = f.watermarkEnabled.checked;
     body.watermarkText = f.watermarkText.value;
     body.watermarkPosition = f.watermarkPosition.value;
-    const s = await run(() => api("/api/settings", { method: "PUT", body }), "Đã lưu cài đặt");
+    const s = await withLoading("Đang lưu cài đặt...", () => run(() => api("/api/settings", { method: "PUT", body }), "Đã lưu cài đặt"));
     if (s) fillSettings(s);
   });
 
   $("#btn-backup").addEventListener("click", async (e) => {
     e.target.disabled = true;
     $("#backup-msg").textContent = "Đang sao lưu...";
-    const r = await run(() => api("/api/backup", { method: "POST" }));
+    const r = await withLoading("Đang sao lưu...", () => run(() => api("/api/backup", { method: "POST" })));
     e.target.disabled = false;
     $("#backup-msg").textContent = r ? `Xong: ${r.file} (${fmtBytes(r.bytes)})` : "";
     if (r) loadSettings();

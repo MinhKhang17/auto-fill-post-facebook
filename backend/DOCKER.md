@@ -16,7 +16,7 @@ docker compose logs -f
 Kiểm tra:
 
 ```bash
-curl http://localhost:8080/api/health
+curl http://localhost:8081/api/health
 # {"status":"UP","version":"1.0.0","productCount":0,"assetCount":0}
 ```
 
@@ -27,17 +27,17 @@ Tự chạy khi khởi động máy: `restart: unless-stopped` trong compose c�
 
 ```bash
 ip addr show | grep "inet 192.168"      # lấy IP của server
-sudo ufw allow from 192.168.0.0/16 to any port 8080 proto tcp
+sudo ufw allow from 192.168.0.0/16 to any port 8081 proto tcp
 ```
 
-**Tuyệt đối không mở port 8080 ra Internet.** Backend không có đăng nhập.
+**Tuyệt đối không mở port 8081 ra Internet.** Backend không có đăng nhập.
 Muốn vào từ ngoài nhà thì dùng Tailscale, đừng port forward.
 
 Đặt IP tĩnh cho server trong router (DHCP reservation). IP đổi là mọi thứ đứt.
 
 ## Phía extension phải sửa một chỗ
 
-Trang Facebook chạy HTTPS. Content script gọi sang `http://192.168.x.x:8080`
+Trang Facebook chạy HTTPS. Content script gọi sang `http://192.168.x.x:8081`
 sẽ bị Chrome chặn vì mixed content — `http://localhost` được miễn, IP thì không.
 
 Hai việc cần làm:
@@ -46,8 +46,8 @@ Hai việc cần làm:
    ```json
    "host_permissions": [
      "https://*.facebook.com/*",
-     "http://localhost:8080/*",
-     "http://192.168.1.50:8080/*"
+     "http://localhost:8081/*",
+     "http://192.168.1.50:8081/*"
    ]
    ```
 2. Chuyển việc tải byte ảnh sang `background.js`. Service worker của extension
@@ -80,7 +80,7 @@ Thêm cron hằng ngày:
 
 ```bash
 crontab -e
-0 2 * * * curl -s -X POST http://localhost:8080/api/backup >> /var/log/kho-backup.log 2>&1
+0 2 * * * curl -s -X POST http://localhost:8081/api/backup >> /var/log/kho-backup.log 2>&1
 ```
 
 Dữ liệu cần giữ chỉ gồm `./data` (file H2) và `./images`. Nén hai thư mục đó là

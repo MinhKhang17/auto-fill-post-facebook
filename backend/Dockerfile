@@ -48,7 +48,7 @@ RUN mkdir -p /app/data /app/images /app/backup /app/import \
 VOLUME ["/app/data", "/app/images", "/app/backup"]
 
 USER kho
-EXPOSE 8080
+EXPOSE 8081
 
 # -Xmx256m: app CRUD nhỏ, mặc định JVM lấy 1/4 RAM máy là quá nhiều.
 # SerialGC: ít overhead hơn G1 với heap nhỏ và ít core.
@@ -56,6 +56,6 @@ EXPOSE 8080
 ENV JAVA_OPTS="-Xmx256m -Xms128m -XX:+UseSerialGC -Djava.awt.headless=true"
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD ["sh", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+  CMD ["sh", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /api/health HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

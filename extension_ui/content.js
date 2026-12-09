@@ -16,8 +16,12 @@
     ],
     // Dấu hiệu nhận ra ĐÚNG khung "Tạo bài viết" (tiêu đề hộp thoại hoặc nhãn ô soạn)
     composerDialogText: [
-      "tạo bài viết", "create post", "bạn đang nghĩ gì", "what's on your mind"
+      "tạo bài viết", "create post", "bạn đang nghĩ gì", "what's on your mind",
+      "viết gì đó", "bạn viết gì đi", "write something", "tạo bài viết công khai",
+      "create public post", "chỉnh sửa bài viết", "edit post"
     ],
+    // Nút đăng của khung soạn — dấu hiệu thứ hai để nhận ra khung đang mở sẵn
+    postButtonText: ["đăng", "post", "tiếp", "next"],
     // Ô soạn có nhãn chứa các cụm này thì KHÔNG BAO GIỜ được điền
     excludeTextboxText: [
       "bình luận", "comment", "trả lời", "reply", "viết câu trả lời",
@@ -84,10 +88,20 @@
       return new File([u8arr], filename, { type: mime });
     }
 
-    const res = await fetch(src);
-    if (!res.ok) throw new Error(`Tải ảnh lỗi HTTP ${res.status}`);
-    const blob = await res.blob();
-    return new File([blob], filename, { type: blob.type || "image/jpeg" });
+    // Tải ảnh qua background (service worker của extension), KHÔNG fetch thẳng từ
+    // trang Facebook: backend chỉ nhận request từ origin chrome-extension://<id>,
+    // và trang HTTPS của Facebook cũng không được gọi sang backend http://.
+    const res = await new Promise((resolve) => {
+      chrome.runtime.sendMessage({ type: "FETCH_IMAGE", url: src }, (r) => {
+        if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
+        else resolve(r || { ok: false, error: "Không có phản hồi" });
+      });
+    });
+    if (!res.ok) throw new Error(res.error || "Tải ảnh lỗi");
+    const bstr = atob(res.base64);
+    const u8 = new Uint8Array(bstr.length);
+    for (let i = 0; i < bstr.length; i++) u8[i] = bstr.charCodeAt(i);
+    return new File([u8], filename, { type: res.mime || "image/jpeg" });
   }
 
   // ---------- Khung đăng bài ----------
@@ -96,14 +110,32 @@
   function hasAny(text, phrases) { const t = lc(text); return (phrases || []).some((p) => t.includes(p)); }
 
   function textboxLabel(tb) {
+    // Placeholder của Lexical là phần tử anh em của ô soạn. Lấy chữ của khối cha
+    // TRỪ phần nội dung đang có trong ô — nếu không, nội dung bài vừa điền (vd.
+    // có chữ "bình luận") sẽ bị hiểu nhầm là nhãn ô bình luận.
+    let sibling = "";
+    const parent = tb.parentElement;
+    if (parent) {
+      const own = tb.innerText || "";
+      const all = parent.innerText || "";
+      const rest = own && all.includes(own) ? all.replace(own, "") : all;
+      if (rest.length < 120) sibling = rest;
+    }
     return [
       tb.getAttribute("aria-label"),
       tb.getAttribute("aria-placeholder"),
       tb.getAttribute("data-placeholder"),
-      // placeholder của Lexical là một phần tử anh em, không phải thuộc tính
-      tb.parentElement && tb.parentElement.innerText && tb.parentElement.innerText.length < 120
-        ? tb.parentElement.innerText : ""
+      sibling
     ].filter(Boolean).join(" ");
+  }
+
+  // Khung có nút "Đăng"/"Post" (đúng chữ, không phải "Đăng nhập"...)
+  function hasPostButton(dlg) {
+    const words = SEL.postButtonText || DEFAULT_SELECTORS.postButtonText;
+    return Array.from(dlg.querySelectorAll('[role="button"], button')).some((b) => {
+      const t = lc((b.getAttribute("aria-label") || b.innerText || "").trim());
+      return words.includes(t);
+    });
   }
 
   function isExcludedTextbox(tb) {
@@ -130,7 +162,9 @@
       const heading = dlg.querySelector('h1, h2, [role="heading"]');
       const title = [dlg.getAttribute("aria-label"), heading && heading.innerText].filter(Boolean).join(" ");
       const labelled = boxes.some((tb) => hasAny(textboxLabel(tb), phrases));
-      if (hasAny(title, phrases) || labelled) return dlg;
+      // Khung đang mở sẵn (cá nhân, nhóm, fanpage): có tiêu đề/nhãn quen, hoặc
+      // có ô soạn + nút "Đăng" trong cùng hộp thoại.
+      if (hasAny(title, phrases) || labelled || hasPostButton(dlg)) return dlg;
     }
     return null;
   }
@@ -198,15 +232,20 @@
   // Chọn đúng nội dung trong ô soạn (không phải cả trang) rồi xoá. Thử vài lần
   // vì editor Lexical của Facebook đôi khi chỉ xoá một đoạn mỗi lần.
   async function clearComposerText(textbox) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       if (!textboxText(textbox)) return true;
       textbox.focus();
       await sleep(80);
-      const range = document.createRange();
-      range.selectNodeContents(textbox);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
+      if (attempt % 2 === 0) {
+        const range = document.createRange();
+        range.selectNodeContents(textbox);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } else {
+        // Đang focus trong ô soạn nên selectAll chỉ chọn nội dung của ô
+        document.execCommand("selectAll", false, null);
+      }
       document.execCommand("delete", false, null);
       await sleep(120);
     }
@@ -217,11 +256,28 @@
     const scope = scopeEl();
     if (!scope) return [];
     const phrases = SEL.removeAttachmentText || DEFAULT_SELECTORS.removeAttachmentText;
-    return Array.from(scope.querySelectorAll('[role="button"][aria-label], button[aria-label]'))
+    const byLabel = Array.from(scope.querySelectorAll('[role="button"][aria-label], button[aria-label]'))
       .filter((b) => {
         const label = (b.getAttribute("aria-label") || "").toLowerCase();
         return phrases.some((p) => label.includes(p));
       });
+    if (byLabel.length) return byLabel;
+
+    // Dự phòng: nút ngắn "Xóa"/"Gỡ"/"Remove" nằm cạnh ảnh xem trước (cùng khối
+    // chứa ảnh nhưng KHÔNG chứa ô soạn chữ) — tránh bấm nhầm nút khác.
+    const textbox = findComposerTextbox();
+    const found = new Set();
+    scope.querySelectorAll(SEL.uploadedPreview).forEach((img) => {
+      let box = img.parentElement;
+      for (let up = 0; box && box !== scope && up < 6; up++, box = box.parentElement) {
+        if (textbox && box.contains(textbox)) break;
+        const btn = Array.from(box.querySelectorAll('[role="button"][aria-label], button[aria-label]'))
+          .find((b) => /^(xóa|xoá|gỡ|remove|delete)\b/i.test((b.getAttribute("aria-label") || "").trim())
+            && (b.getAttribute("aria-label") || "").length <= 30);
+        if (btn) { found.add(btn); break; }
+      }
+    });
+    return Array.from(found);
   }
 
   // Gỡ ảnh/video còn sót từ lần điền trước. Trả về số ảnh còn lại (0 = sạch).

@@ -1,9 +1,10 @@
 // Cấu hình môi trường (ENV) cho Extension Kho Hàng FB
 // BACKEND_URL CHỈ được đặt ở đây (popup không còn màn ⚙ để đổi).
-// Đổi xong: bấm ↻ tải lại extension. Nếu đổi sang máy/cổng khác localhost:8080
-// thì thêm địa chỉ đó vào "host_permissions" trong manifest.json.
+// Đổi xong: bấm ↻ tải lại extension.
+// VPS: "http://<IP-VPS>:8081". manifest.json đã cho phép mọi máy ở cổng 8081
+// (http://*:8081/*); đổi sang tên miền/cổng khác thì thêm vào "host_permissions".
 const ENV = {
-  BACKEND_URL: "http://localhost:8080",
+  BACKEND_URL: "http://localhost:8081",
 
   ENDPOINTS: {
     HEALTH:      "/api/health",
