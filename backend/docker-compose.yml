@@ -19,7 +19,9 @@ services:
       - "8081:8081"
 
     volumes:
-      # Dữ liệu nằm ngoài container — xoá container không mất gì
+      # Dữ liệu nằm ngoài container — xoá container không mất gì.
+      # Ba thư mục này PHẢI ghi được (không thêm :ro). Entrypoint tự chown cho
+      # user kho (uid 10001) mỗi lần khởi động.
       - ./data:/app/data
       - ./images:/app/images
       - ./backup:/app/backup

@@ -41,13 +41,18 @@ RUN useradd --system --create-home --uid 10001 kho
 WORKDIR /app
 
 COPY --from=build /build/app.jar /app/app.jar
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# Bỏ \r phòng khi file bị lưu kiểu Windows (CRLF) — sh sẽ không chạy được
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+ && chmod 755 /usr/local/bin/docker-entrypoint.sh
 
 # Ba thư mục này phải là volume, nếu không thì xoá container là mất hết dữ liệu
 RUN mkdir -p /app/data /app/images /app/backup /app/import \
  && chown -R kho:kho /app
 VOLUME ["/app/data", "/app/images", "/app/backup"]
 
-USER kho
+# KHÔNG đặt "USER kho" ở đây: entrypoint cần root vài giây để sửa quyền các
+# thư mục mount từ máy chủ, rồi tự hạ xuống user kho (setpriv) trước khi chạy java.
 EXPOSE 8081
 
 # -Xmx256m: app CRUD nhỏ, mặc định JVM lấy 1/4 RAM máy là quá nhiều.
@@ -58,4 +63,4 @@ ENV JAVA_OPTS="-Xmx256m -Xms128m -XX:+UseSerialGC -Djava.awt.headless=true"
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
   CMD ["sh", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /api/health HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

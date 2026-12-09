@@ -23,6 +23,33 @@ curl http://localhost:8081/api/health
 Tự chạy khi khởi động máy: `restart: unless-stopped` trong compose cộng với
 `systemctl enable docker` là đủ, không cần viết service systemd riêng.
 
+## Lỗi "The database is read only" khi lưu/xoá
+
+App trong container chạy bằng user `kho` (uid 10001). Nếu file `data/kho.mv.db`
+không ghi được với uid đó (thư mục do bạn hoặc root tạo, file copy từ máy khác,
+hoặc mount có `:ro`), H2 vẫn khởi động nhưng mở database ở chế độ **chỉ đọc**,
+nên mọi thao tác lưu/xoá đều báo lỗi.
+
+Từ bản này, `docker-entrypoint.sh` tự sửa quyền `data`, `images`, `backup` mỗi
+lần container khởi động, và dừng hẳn với thông báo rõ ràng nếu vẫn không ghi được.
+Chỉ cần build lại:
+
+```bash
+docker compose down
+docker compose up -d --build
+docker compose logs --tail=30 kho-backend   # thấy "Sửa quyền ..." là đã sửa
+```
+
+Sửa tay (nếu đang chạy image cũ):
+
+```bash
+sudo chown -R 10001:10001 data images backup
+docker compose restart
+```
+
+Không thêm `:ro` cho `data`, `images`, `backup` trong `docker-compose.yml`, và
+không thêm `ACCESS_MODE_DATA=r` vào `SPRING_DATASOURCE_URL`.
+
 ## Gọi từ máy khác trong mạng LAN
 
 ```bash
