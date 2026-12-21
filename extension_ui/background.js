@@ -1,4 +1,4 @@
-importScripts("config.js");
+importScripts("config.js", "group-runner.js");
 
 // Service worker chỉ phục vụ luồng do NGƯỜI DÙNG bấm từ popup.
 // Không có lịch, không polling, không tự mở Facebook khi bạn không ngồi máy.

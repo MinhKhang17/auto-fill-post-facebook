@@ -27,6 +27,10 @@ services:
       - ./backup:/app/backup
       # Thư mục ảnh gốc muốn import; chỉ đọc
       - ./import:/app/import:ro
+      # Thư mục extension trong repo: trang /extension đóng gói nó thành .zip
+      # cho người dùng tải (GET /api/extension/download). Chỉ đọc; git pull là
+      # trang tải phát bản mới, không cần build lại image.
+      - ../extension_ui:/app/extension:ro
 
     environment:
       TZ: Asia/Ho_Chi_Minh
@@ -41,6 +45,7 @@ services:
       APP_DELETED_DIR: /app/images/_deleted
       APP_BACKUP_DIR: /app/backup
       APP_IMPORT_ALLOWED_ROOTS_0: /app/import
+      APP_EXTENSION_DIR: /app/extension
 
       # Chỉ extension này được gọi API (khớp "key" trong manifest.json)
       APP_CORS_ALLOWED_ORIGINS_0: "chrome-extension://jeeeapkjhchlgdognhogfnjdkjgelhad"

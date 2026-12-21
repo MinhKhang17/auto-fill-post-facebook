@@ -54,6 +54,11 @@ app:
   thumb-dir: ./images/_thumbs
   deleted-dir: ./images/_deleted
 
+  # Thư mục extension để trang /extension đóng gói .zip cho người dùng tải
+  # (GET /api/extension/download). Tương đối với thư mục chạy backend.
+  # File ẩn và khoá riêng (*.pem, *.key, *.crx) không bao giờ được đưa vào gói.
+  extension-dir: ../extension_ui
+
   # Chỉ cho phép import-folder từ dưới các gốc này (chống path traversal)
   import-allowed-roots:
     - D:/personal

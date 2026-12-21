@@ -28,6 +28,15 @@ public class CorsConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
+        // Trang tải extension (host trên Vercel, khác tên miền) đọc phiên bản gói.
+        // Chỉ GET, không cookie: dữ liệu công khai. Phải đăng ký TRƯỚC /api/**
+        // vì Spring lấy mapping khớp đầu tiên.
+        registry.addMapping("/api/extension/**")
+                .allowedOriginPatterns("*")
+                .allowedMethods("GET", "HEAD", "OPTIONS")
+                .allowCredentials(false)
+                .maxAge(3600);
+
         var mapping = registry.addMapping("/api/**");
         var origins = props.getCorsAllowedOrigins();
         if (origins == null || origins.isEmpty()) {

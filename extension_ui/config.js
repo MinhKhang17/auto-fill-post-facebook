@@ -4,7 +4,7 @@
 // VPS: "http://<IP-VPS>:8081". manifest.json đã cho phép mọi máy ở cổng 8081
 // (http://*:8081/*); đổi sang tên miền/cổng khác thì thêm vào "host_permissions".
 const ENV = {
-  BACKEND_URL: "https://moms-bedford-acoustic-consolidation.trycloudflare.com/",
+  BACKEND_URL: "https://api.zpantry.io.vn/",  // <IP-VPS>:8081 hoặc tên miền/cổng khác
 
   ENDPOINTS: {
     HEALTH:      "/api/health",
@@ -13,8 +13,14 @@ const ENV = {
     CONFIRM:     "/api/drafts/confirm",        // POST
     SELECTORS:   "/api/selectors",
     OPEN_FOLDER: "/api/assets/open-folder",    // POST + ?productId={id}
-    SETTINGS:    "/api/settings"
+    SETTINGS:    "/api/settings",
+    GROUPS:        "/api/groups",              // + ?enabled=true
+    GROUPS_IMPORT: "/api/groups/import",       // POST danh sách nhóm vừa quét
+    GROUPS_QUOTA:  "/api/groups/quota"         // giới hạn/ngày + khoảng nghỉ
   },
+
+  // Trang Facebook liệt kê mọi nhóm bạn đã tham gia
+  GROUPS_JOINED_URL: "https://www.facebook.com/groups/joins/?nav_source=tab",
 
   // Số ảnh mỗi bài khi backend không trả imageTarget
   DEFAULT_IMAGE_TARGET: 4,

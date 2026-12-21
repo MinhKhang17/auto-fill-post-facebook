@@ -31,6 +31,13 @@ public class SettingService {
     public static final String KEY_WATERMARK_TEXT = "watermarkText";
     public static final String KEY_WATERMARK_POSITION = "watermarkPosition";
     public static final String KEY_LAST_BACKUP_AT = "lastBackupAt";
+    /** Đăng nhiều nhóm: nghỉ ngẫu nhiên trong [min, max] giây giữa hai nhóm, và tối đa bao nhiêu bài nhóm mỗi ngày. */
+    public static final String KEY_GROUP_DELAY_MIN_SEC = "groupDelayMinSec";
+    public static final String KEY_GROUP_DELAY_MAX_SEC = "groupDelayMaxSec";
+    public static final String KEY_GROUP_DAILY_LIMIT = "groupDailyLimit";
+    public static final int DEFAULT_GROUP_DELAY_MIN_SEC = 120;
+    public static final int DEFAULT_GROUP_DELAY_MAX_SEC = 300;
+    public static final int DEFAULT_GROUP_DAILY_LIMIT = 10;
     /**
      * Selector Facebook lưu mỗi khoá một dòng với tiền tố này, KHÔNG lưu dạng chuỗi JSON.
      * Lý do: Spring Boot 4 dùng Jackson 3 và đã đổi namespace package, nên code ở đây
@@ -72,6 +79,9 @@ public class SettingService {
                 Boolean.parseBoolean(stringValue(KEY_WATERMARK_ENABLED, "false")),
                 stringValue(KEY_WATERMARK_TEXT, ""),
                 watermarkPosition(),
+                intValue(KEY_GROUP_DELAY_MIN_SEC, DEFAULT_GROUP_DELAY_MIN_SEC),
+                intValue(KEY_GROUP_DELAY_MAX_SEC, DEFAULT_GROUP_DELAY_MAX_SEC),
+                intValue(KEY_GROUP_DAILY_LIMIT, DEFAULT_GROUP_DAILY_LIMIT),
                 lastBackupAt(),
                 new SettingDtos.View.Stats(products.count(), assets.count(), assets.totalBytes()));
     }
@@ -114,6 +124,26 @@ public class SettingService {
             errors.add("jpegQuality", "phải từ 40 đến 100");
             bad = true;
         }
+        int delayMin = req.groupDelayMinSec() != null
+                ? req.groupDelayMinSec() : intValue(KEY_GROUP_DELAY_MIN_SEC, DEFAULT_GROUP_DELAY_MIN_SEC);
+        int delayMax = req.groupDelayMaxSec() != null
+                ? req.groupDelayMaxSec() : intValue(KEY_GROUP_DELAY_MAX_SEC, DEFAULT_GROUP_DELAY_MAX_SEC);
+        if (req.groupDelayMinSec() != null && outside(req.groupDelayMinSec(), 30, 3600)) {
+            errors.add("groupDelayMinSec", "phải từ 30 đến 3600 giây");
+            bad = true;
+        }
+        if (req.groupDelayMaxSec() != null && outside(req.groupDelayMaxSec(), 30, 7200)) {
+            errors.add("groupDelayMaxSec", "phải từ 30 đến 7200 giây");
+            bad = true;
+        }
+        if ((req.groupDelayMinSec() != null || req.groupDelayMaxSec() != null) && delayMax < delayMin) {
+            errors.add("groupDelayMaxSec", "phải lớn hơn hoặc bằng thời gian nghỉ tối thiểu");
+            bad = true;
+        }
+        if (req.groupDailyLimit() != null && outside(req.groupDailyLimit(), 1, 100)) {
+            errors.add("groupDailyLimit", "phải từ 1 đến 100");
+            bad = true;
+        }
         if (bad) {
             throw errors;
         }
@@ -128,6 +158,9 @@ public class SettingService {
         putIfPresent(KEY_WATERMARK_ENABLED, req.watermarkEnabled());
         putIfPresent(KEY_WATERMARK_TEXT, req.watermarkText());
         putIfPresent(KEY_WATERMARK_POSITION, req.watermarkPosition());
+        putIfPresent(KEY_GROUP_DELAY_MIN_SEC, req.groupDelayMinSec());
+        putIfPresent(KEY_GROUP_DELAY_MAX_SEC, req.groupDelayMaxSec());
+        putIfPresent(KEY_GROUP_DAILY_LIMIT, req.groupDailyLimit());
 
         return view();
     }
