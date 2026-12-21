@@ -13,6 +13,7 @@
     <nav class="tabs">
       <button class="tab active" data-tab="products">Sản phẩm</button>
       <button class="tab" data-tab="shared">Mẫu dùng chung</button>
+      <button class="tab" data-tab="groups">Nhóm Facebook</button>
       <button class="tab" data-tab="settings">Cài đặt</button>
     </nav>
     <div id="health" class="health">…</div>
@@ -132,6 +133,34 @@
     </div>
   </main>
 
+  <!-- ===== Nhóm Facebook ===== -->
+  <main id="tab-groups" class="tab-page hidden">
+    <div class="card">
+      <div class="card-head">
+        <h2>Nhóm Facebook <span class="muted small">— chỉ nhóm đang <b>Bật</b> mới hiện khi bấm “Đăng vào nhiều nhóm” trong extension</span></h2>
+      </div>
+      <p class="muted small">Danh sách lấy bằng nút <b>↻ Quét nhóm đã tham gia</b> trong extension (mở popup → chọn sản phẩm → Đăng vào nhiều nhóm).
+        Nhóm mới quét về luôn ở trạng thái Tắt. Tên hiển thị sửa được; “Tên trên Facebook” dùng để kiểm tra đúng nhóm trước khi điền.</p>
+      <p id="groups-quota-info" class="muted small"></p>
+      <div class="row-actions" style="margin:10px 0">
+        <input id="groups-search" type="search" class="input" placeholder="Lọc theo tên..." style="max-width:260px">
+        <select id="groups-filter" class="input" style="width:auto">
+          <option value="">Tất cả</option>
+          <option value="on">Đang bật</option>
+          <option value="off">Đang tắt</option>
+        </select>
+        <span class="grow"></span>
+        <button id="btn-groups-enable-shown" class="btn">Bật các nhóm đang lọc</button>
+        <button id="btn-groups-disable-shown" class="btn">Tắt các nhóm đang lọc</button>
+      </div>
+      <table class="group-table">
+        <thead><tr><th>Bật</th><th>Tên hiển thị</th><th>Tên trên Facebook</th><th>Đã đăng</th><th>Lần đăng gần nhất</th><th>Quét thấy lần cuối</th><th></th></tr></thead>
+        <tbody id="group-rows"></tbody>
+      </table>
+      <div id="groups-empty" class="empty hidden">Chưa có nhóm nào. Hãy quét từ extension.</div>
+    </div>
+  </main>
+
   <!-- ===== Cài đặt ===== -->
   <main id="tab-settings" class="tab-page hidden">
     <div class="card narrow">
@@ -154,6 +183,9 @@
             <option value="BOTTOM_RIGHT">Dưới phải</option>
           </select>
         </label>
+        <label>Nghỉ giữa 2 nhóm, tối thiểu (giây)<input name="groupDelayMinSec" type="number" min="30" max="3600" class="input"></label>
+        <label>Nghỉ giữa 2 nhóm, tối đa (giây)<input name="groupDelayMaxSec" type="number" min="30" max="7200" class="input"></label>
+        <label>Tối đa bài đăng nhóm mỗi ngày<input name="groupDailyLimit" type="number" min="1" max="100" class="input"></label>
         <div class="span-3 row-actions">
           <button type="submit" class="btn primary">Lưu cài đặt</button>
         </div>

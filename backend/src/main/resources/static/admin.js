@@ -181,6 +181,7 @@
     $("#tab-" + btn.dataset.tab).classList.remove("hidden");
     if (btn.dataset.tab === "shared") loadShared();
     if (btn.dataset.tab === "settings") loadSettings();
+    if (btn.dataset.tab === "groups") loadGroups();
   }));
 
   // ---------- Health ----------
@@ -1246,7 +1247,8 @@
   // ---------- Cài đặt ----------
 
   const NUM_KEYS = ["defaultImageCount", "warnImageCount", "maxImageCount",
-    "noRepeatAssetDays", "noRepeatTemplateDays", "resizeWidth", "jpegQuality"];
+    "noRepeatAssetDays", "noRepeatTemplateDays", "resizeWidth", "jpegQuality",
+    "groupDelayMinSec", "groupDelayMaxSec", "groupDailyLimit"];
 
   function fillSettings(s) {
     const f = $("#settings-form");
@@ -1299,9 +1301,105 @@
     await run(() => api("/api/selectors", { method: "PUT", body: obj }), "Đã lưu selector. Tải lại extension để áp dụng.");
   });
 
+  // ---------- Nhóm Facebook ----------
+
+  let fbGroups = [];
+  let groupQuotaText = "";
+
+  function shownGroups() {
+    const q = $("#groups-search").value.trim().toLowerCase();
+    const f = $("#groups-filter").value;
+    return fbGroups.filter((g) =>
+      (!q || (g.name + " " + (g.fbName || "")).toLowerCase().includes(q)) &&
+      (!f || (f === "on" ? g.enabled : !g.enabled)));
+  }
+
+  function renderGroups() {
+    const rows = shownGroups();
+    $("#groups-empty").classList.toggle("hidden", fbGroups.length > 0);
+    $("#group-rows").innerHTML = rows.map((g) => `
+      <tr data-id="${g.id}" class="${g.enabled ? "" : "off"}">
+        <td><input type="checkbox" class="g-enabled" ${g.enabled ? "checked" : ""} aria-label="Bật nhóm"></td>
+        <td><input class="input g-name" value="${esc(g.name)}" maxlength="300"></td>
+        <td class="small"><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.fbName || g.fbKey)}</a></td>
+        <td class="num">${g.postCount}</td>
+        <td class="small">${fmtDate(g.lastPostedAt)}</td>
+        <td class="small">${fmtDate(g.lastSeenAt)}</td>
+        <td><button class="btn sm danger g-del" title="Chỉ bỏ khỏi danh sách, không rời nhóm trên Facebook">Bỏ</button></td>
+      </tr>`).join("");
+    const on = fbGroups.filter((g) => g.enabled).length;
+    $("#groups-quota-info").textContent = [`${fbGroups.length} nhóm · ${on} đang bật`, groupQuotaText]
+      .filter(Boolean).join(" · ");
+  }
+
+  async function loadGroups() {
+    const [list, quota] = await withLoading("Đang tải nhóm...", () => Promise.all([
+      run(() => api("/api/groups")),
+      run(() => api("/api/groups/quota"))
+    ]));
+    if (list) fbGroups = list;
+    if (quota) {
+      groupQuotaText = `Hôm nay đã đăng ${quota.usedToday}/${quota.dailyLimit} · nghỉ ${quota.delayMinSec}–${quota.delayMaxSec} giây giữa hai nhóm (sửa ở tab Cài đặt)`;
+    }
+    renderGroups();
+  }
+
+  async function patchGroup(id, body) {
+    const updated = await run(() => api(`/api/groups/${id}`, { method: "PUT", body }));
+    if (updated) {
+      fbGroups = fbGroups.map((g) => (g.id === id ? updated : g));
+    }
+    renderGroups();
+    return updated;
+  }
+
+  $("#group-rows").addEventListener("change", async (e) => {
+    const tr = e.target.closest("tr[data-id]");
+    if (!tr) return;
+    const id = Number(tr.dataset.id);
+    if (e.target.classList.contains("g-enabled")) {
+      await patchGroup(id, { enabled: e.target.checked });
+    } else if (e.target.classList.contains("g-name")) {
+      const name = e.target.value.trim();
+      if (!name) { toast("Tên không được để trống", "error"); renderGroups(); return; }
+      if (await patchGroup(id, { name })) toast("Đã lưu tên nhóm", "ok");
+    }
+  });
+
+  $("#group-rows").addEventListener("click", async (e) => {
+    if (!e.target.classList.contains("g-del")) return;
+    const id = Number(e.target.closest("tr").dataset.id);
+    const g = fbGroups.find((x) => x.id === id);
+    if (!confirm(`Bỏ "${g ? g.name : id}" khỏi danh sách? (Không rời nhóm trên Facebook. Lần quét sau nhóm sẽ quay lại ở trạng thái Tắt.)`)) return;
+    const ok = await run(() => api(`/api/groups/${id}`, { method: "DELETE" }).then(() => true), "Đã bỏ khỏi danh sách");
+    if (ok) { fbGroups = fbGroups.filter((x) => x.id !== id); renderGroups(); }
+  });
+
+  async function setShownEnabled(enabled) {
+    const targets = shownGroups().filter((g) => g.enabled !== enabled);
+    if (!targets.length) return;
+    await withLoading(`Đang ${enabled ? "bật" : "tắt"} ${targets.length} nhóm...`, async () => {
+      for (const g of targets) {
+        const u = await run(() => api(`/api/groups/${g.id}`, { method: "PUT", body: { enabled } }));
+        if (u) fbGroups = fbGroups.map((x) => (x.id === u.id ? u : x));
+      }
+    });
+    renderGroups();
+  }
+
+  $("#groups-search").addEventListener("input", renderGroups);
+  $("#groups-filter").addEventListener("change", renderGroups);
+  $("#btn-groups-enable-shown").addEventListener("click", () => setShownEnabled(true));
+  $("#btn-groups-disable-shown").addEventListener("click", () => setShownEnabled(false));
+
   // ---------- Khởi động ----------
 
   loadHealth();
+  // Popup mở thẳng tab nhóm bằng địa chỉ /#groups
+  if (location.hash === "#groups") {
+    const tabBtn = $('.tab[data-tab="groups"]');
+    if (tabBtn) tabBtn.click();
+  }
   loadProducts().then(() => {
     const id = Number(new URLSearchParams(location.search).get("product"));
     if (id) openProduct(id);

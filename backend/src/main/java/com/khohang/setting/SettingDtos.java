@@ -21,6 +21,9 @@ public final class SettingDtos {
             boolean watermarkEnabled,
             String watermarkText,
             WatermarkPosition watermarkPosition,
+            int groupDelayMinSec,
+            int groupDelayMaxSec,
+            int groupDailyLimit,
             LocalDateTime lastBackupAt,
             Stats stats
     ) {
@@ -39,7 +42,10 @@ public final class SettingDtos {
             Integer jpegQuality,
             Boolean watermarkEnabled,
             String watermarkText,
-            WatermarkPosition watermarkPosition
+            WatermarkPosition watermarkPosition,
+            Integer groupDelayMinSec,
+            Integer groupDelayMaxSec,
+            Integer groupDailyLimit
     ) {
     }
 

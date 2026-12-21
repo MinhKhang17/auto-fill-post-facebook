@@ -100,7 +100,58 @@
       <div class="cta-stack">
         <button id="btn-fill-post" type="button" class="btn-primary">Điền vào bài đăng</button>
         <button id="btn-copy-open" type="button" class="btn-secondary-full">Chỉ copy chữ</button>
+        <button id="btn-multi-group" type="button" class="btn-secondary-full">Đăng vào nhiều nhóm…</button>
       </div>
+    </div>
+
+    <!-- ĐĂNG NHIỀU NHÓM · B1 — Chọn nhóm -->
+    <div id="view-groups" class="view hidden">
+      <div class="detail-header">
+        <button id="btn-groups-back" type="button" class="back-btn"><span>←</span><span class="title-text">Chọn nhóm để đăng</span></button>
+      </div>
+      <p id="groups-quota" class="g-note"></p>
+      <div class="g-tools">
+        <button id="btn-scrape-groups" type="button" class="btn-outline-sm">↻ Quét nhóm đã tham gia</button>
+        <button id="btn-groups-admin" type="button" class="btn-outline-sm">Bật/tắt nhóm…</button>
+        <label class="g-all"><input id="groups-check-all" type="checkbox"> Chọn hết</label>
+      </div>
+      <p id="scrape-status" class="g-note hidden"></p>
+      <div id="groups-list" class="g-list"></div>
+      <div class="cta-stack">
+        <button id="btn-groups-preview" type="button" class="btn-primary" disabled>Xem trước bài</button>
+      </div>
+    </div>
+
+    <!-- ĐĂNG NHIỀU NHÓM · B2 — Xem trước & xác nhận -->
+    <div id="view-preview" class="view hidden">
+      <div class="detail-header">
+        <button id="btn-preview-back" type="button" class="back-btn"><span>←</span><span class="title-text">Xem trước từng nhóm</span></button>
+      </div>
+      <p class="g-note">Mỗi nhóm một nội dung khác nhau (nếu có nhiều mẫu). Sửa trực tiếp được.</p>
+      <div id="preview-list" class="g-list g-preview"></div>
+      <div class="g-confirm">
+        <p id="preview-rules" class="g-note"></p>
+        <label class="g-all"><input id="preview-ack" type="checkbox"> Tôi đã xem kỹ nội dung và ảnh cho từng nhóm</label>
+        <button id="btn-preview-start" type="button" class="btn-primary" disabled>Xác nhận &amp; bắt đầu điền</button>
+      </div>
+    </div>
+
+    <!-- ĐĂNG NHIỀU NHÓM · B3 — Đang chạy -->
+    <div id="view-job" class="view hidden">
+      <div class="detail-header">
+        <span class="title-text" id="job-title">Đăng nhiều nhóm</span>
+        <span id="job-progress" class="tabular-nums g-progress"></span>
+      </div>
+      <div id="job-message" class="g-msg"></div>
+      <div id="job-list" class="g-list"></div>
+      <div class="g-actions">
+        <button id="btn-job-posted" type="button" class="btn-primary hidden">Tôi đã bấm Đăng xong</button>
+        <button id="btn-job-retry" type="button" class="btn-outline-sm hidden">Điền lại nhóm này</button>
+        <button id="btn-job-skip" type="button" class="btn-outline-sm hidden">Bỏ qua nhóm này</button>
+        <button id="btn-job-stop" type="button" class="btn-outline-sm danger hidden">Dừng</button>
+        <button id="btn-job-close" type="button" class="btn-primary hidden">Xong</button>
+      </div>
+      <p class="banner-note">Extension không tự bấm Đăng. Bạn có thể đóng popup — việc vẫn chạy.</p>
     </div>
 
     <!-- TRẠNG THÁI 3 — Sau khi điền -->
@@ -129,6 +180,25 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- Loading đồng hồ cát (giống trang quản lý) -->
+  <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
+    <div class="loading-box">
+      <svg class="hourglass" viewBox="0 0 120 150" width="56" height="70" aria-hidden="true">
+        <defs>
+          <clipPath id="hg-top-clip"><path d="M 24 19 L 96 19 L 96 42 C 96 60, 67 66, 63 75 L 57 75 C 53 66, 24 60, 24 42 Z"/></clipPath>
+          <clipPath id="hg-bot-clip"><path d="M 57 75 L 63 75 C 67 84, 96 90, 96 108 L 96 131 L 24 131 L 24 108 C 24 90, 53 84, 57 75 Z"/></clipPath>
+        </defs>
+        <path d="M 24 19 L 96 19 L 96 42 C 96 60, 67 66, 64 75 C 67 84, 96 90, 96 108 L 96 131 L 24 131 L 24 108 C 24 90, 53 84, 56 75 C 53 66, 24 60, 24 42 Z" fill="#EAEAEA"/>
+        <g clip-path="url(#hg-top-clip)"><path class="hg-top" d="M 28 38 C 44 33, 66 44, 92 48 L 92 75 L 28 75 Z"/></g>
+        <rect class="hg-stream" x="57.5" y="74" width="5" height="57" rx="2"/>
+        <g clip-path="url(#hg-bot-clip)"><path class="hg-bottom" d="M 28 113 C 48 117, 72 117, 92 113 L 92 131 L 28 131 Z"/></g>
+        <rect class="hg-bar" x="16" y="7" width="88" height="10" rx="5"/>
+        <rect class="hg-bar" x="16" y="133" width="88" height="10" rx="5"/>
+      </svg>
+      <p id="loading-text">Đang tải...</p>
+    </div>
   </div>
 
   <script src="config.js"></script>

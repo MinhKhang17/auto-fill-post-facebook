@@ -52,7 +52,7 @@
   // ---------- Tiện ích ----------
 
   function showView(target) {
-    [viewList, viewDetail, viewFilled, viewError].forEach((v) => v.classList.add("hidden"));
+    document.querySelectorAll(".app-shell > .view, .app-shell > .center-view").forEach((v) => v.classList.add("hidden"));
     target.classList.remove("hidden");
   }
 
@@ -71,6 +71,28 @@
 
   function thumbOf(img) {
     return absUrl(img && (img.thumbUrl || img.rawUrl || img.url)) || PLACEHOLDER;
+  }
+
+  // ---------- Loading đồng hồ cát ----------
+  // Chỉ hiện khi việc kéo dài quá 150 ms để thao tác nhanh không bị nháy.
+  let loadingCount = 0, loadingTimer = null;
+  function showLoading(text) {
+    document.getElementById("loading-text").textContent = text || "Đang tải...";
+    if (++loadingCount === 1) {
+      clearTimeout(loadingTimer);
+      loadingTimer = setTimeout(() => document.getElementById("loading-overlay").classList.remove("hidden"), 150);
+    }
+  }
+  function hideLoading() {
+    loadingCount = Math.max(0, loadingCount - 1);
+    if (!loadingCount) {
+      clearTimeout(loadingTimer);
+      document.getElementById("loading-overlay").classList.add("hidden");
+    }
+  }
+  async function withLoading(text, fn) {
+    showLoading(text);
+    try { return await fn(); } finally { hideLoading(); }
   }
 
   async function apiFetch(path, options = {}) {
@@ -201,6 +223,7 @@
     poolPhotosGrid.innerHTML = "";
     showView(viewDetail);
 
+    showLoading("Đang lấy nội dung và ảnh...");
     try {
       const res = await apiFetch(`${ENV.ENDPOINTS.DRAFT}?productId=${encodeURIComponent(item.id)}`);
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -225,6 +248,8 @@
         pool: [],
         imageTarget: ENV.DEFAULT_IMAGE_TARGET
       };
+    } finally {
+      hideLoading();
     }
 
     editableTextEl.value = draft.variants[0] || item.name;
@@ -387,6 +412,7 @@
     const productId = currentProduct.id;
     setAttrMsg("Đang lưu...");
     btnSaveAttrs.disabled = true;
+    showLoading("Đang lưu vào kho...");
     try {
       const res = await apiFetch(`${ENV.ENDPOINTS.PRODUCTS}/${encodeURIComponent(productId)}/attributes`, {
         method: "PUT",
@@ -405,6 +431,8 @@
     } catch (err) {
       syncAttrButtons();
       setAttrMsg(err.message || "Không lưu được", "err");
+    } finally {
+      hideLoading();
     }
   });
 
@@ -563,8 +591,10 @@
 
     uploadProgressText.textContent = total ? `0 / ${total} ảnh đã tải` : "Không có ảnh";
     filledHintText.textContent = "Đang xử lý...";
+    showLoading(total ? `Đang điền chữ và ${total} ảnh lên Facebook...` : "Đang điền lên Facebook...");
 
     chrome.runtime.sendMessage({ type: "MANUAL_FILL_REQUEST", payload }, async (res) => {
+      hideLoading();
       btn.disabled = false;
       btn.textContent = "Điền vào bài đăng";
 
@@ -634,9 +664,327 @@
     chrome.tabs.create({ url: backendUrl + "/" });
   });
 
+  // ================= Đăng nhiều nhóm =================
+  //
+  // B1 chọn nhóm (chỉ nhóm đang BẬT) -> B2 xem trước từng nhóm + tick xác nhận
+  // -> B3 background mở từng nhóm, kiểm tra đúng nhóm, điền, chờ bạn bấm Đăng.
+
+  const viewGroups = document.getElementById("view-groups");
+  const viewPreview = document.getElementById("view-preview");
+  const viewJob = document.getElementById("view-job");
+  const groupsListEl = document.getElementById("groups-list");
+  const groupsQuotaEl = document.getElementById("groups-quota");
+  const scrapeStatusEl = document.getElementById("scrape-status");
+  const btnGroupsPreview = document.getElementById("btn-groups-preview");
+  const previewListEl = document.getElementById("preview-list");
+  const previewAck = document.getElementById("preview-ack");
+  const btnPreviewStart = document.getElementById("btn-preview-start");
+
+  let groups = [];            // nhóm đang bật, từ backend
+  let groupQuota = null;      // { dailyLimit, usedToday, remaining, delayMinSec, delayMaxSec }
+  let chosenGroupIds = new Set();
+  let previewItems = [];
+
+  function sendBg(type, extra = {}) {
+    return new Promise((resolve) => {
+      chrome.runtime.sendMessage({ type, ...extra }, (r) => {
+        if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
+        else resolve(r || { ok: false });
+      });
+    });
+  }
+
+  function fmtSec(sec) {
+    return sec >= 60 ? `${Math.round(sec / 6) / 10} phút` : `${sec} giây`;
+  }
+
+  function maxSelectable() {
+    return groupQuota ? groupQuota.remaining : Infinity;
+  }
+
+  async function loadGroups() {
+    const [gr, qr] = await Promise.all([
+      apiFetch(`${ENV.ENDPOINTS.GROUPS}?enabled=true`),
+      apiFetch(ENV.ENDPOINTS.GROUPS_QUOTA)
+    ]);
+    if (!gr.ok || !qr.ok) {
+      const code = !gr.ok ? gr.status : qr.status;
+      const err = new Error(code === 404 || code === 405
+        ? `Backend tại ${backendUrl} chưa có tính năng nhóm (HTTP ${code}). Hãy cập nhật code backend mới lên máy chủ rồi khởi động lại.`
+        : `Backend lỗi khi tải nhóm (HTTP ${code}).`);
+      err.backendReachable = true;
+      throw err;
+    }
+    groups = await gr.json();
+    groupQuota = await qr.json();
+    chosenGroupIds = new Set([...chosenGroupIds].filter((id) => groups.some((g) => g.id === id)));
+  }
+
+  function renderGroups() {
+    const q = groupQuota;
+    groupsQuotaEl.textContent = q
+      ? `Hôm nay đã đăng ${q.usedToday}/${q.dailyLimit} bài nhóm · còn ${q.remaining}. Nghỉ ${fmtSec(q.delayMinSec)}–${fmtSec(q.delayMaxSec)} giữa hai nhóm.`
+      : "";
+    groupsQuotaEl.className = "g-note" + (q && q.remaining <= 0 ? " err" : "");
+
+    groupsListEl.innerHTML = "";
+    if (groupsError) {
+      groupsQuotaEl.className = "g-note err";
+      groupsQuotaEl.textContent = groupsError;
+    }
+    if (!groups.length && !groupsError) {
+      groupsListEl.innerHTML = `<div class="empty-hint">Chưa có nhóm nào đang bật.<br>
+        1. Bấm <b>↻ Quét nhóm đã tham gia</b>.<br>2. Bấm <b>Bật/tắt nhóm…</b> để bật nhóm muốn đăng.</div>`;
+    }
+    groups.forEach((g) => {
+      const row = document.createElement("label");
+      row.className = "g-row";
+      const last = g.lastPostedAt ? new Date(g.lastPostedAt).toLocaleDateString("vi-VN") : "chưa đăng";
+      row.innerHTML = `<input type="checkbox"><span class="g-name" title="${escapeHtml(g.fbName || g.name)}">${escapeHtml(g.name)}</span>
+        <span class="g-meta">${escapeHtml(last)}</span>`;
+      const cb = row.querySelector("input");
+      cb.checked = chosenGroupIds.has(g.id);
+      cb.addEventListener("change", () => {
+        if (cb.checked) chosenGroupIds.add(g.id); else chosenGroupIds.delete(g.id);
+        syncGroupButtons();
+      });
+      groupsListEl.appendChild(row);
+    });
+    syncGroupButtons();
+  }
+
+  function syncGroupButtons() {
+    const n = chosenGroupIds.size;
+    const max = maxSelectable();
+    btnGroupsPreview.disabled = n === 0 || n > max;
+    btnGroupsPreview.textContent = n > max
+      ? `Hôm nay chỉ còn ${max} lượt — bỏ bớt ${n - max} nhóm`
+      : `Xem trước bài (${n} nhóm)`;
+    document.getElementById("groups-check-all").checked = groups.length > 0 && n === groups.length;
+  }
+
+  async function renderScrapeStatus() {
+    const { groupScrape: st } = await chrome.storage.local.get("groupScrape");
+    if (!st) { scrapeStatusEl.classList.add("hidden"); return; }
+    scrapeStatusEl.classList.remove("hidden");
+    scrapeStatusEl.className = "g-note" + (st.state === "error" ? " err" : st.state === "done" ? " ok" : "");
+    scrapeStatusEl.textContent = st.message || "";
+  }
+
+  let groupsError = "";
+
+  async function openGroupsView() {
+    if (!currentProduct || !draft) return;
+    groupsError = "";
+    showView(viewGroups);
+    renderScrapeStatus();
+    await withLoading("Đang tải danh sách nhóm...", async () => {
+      try {
+        await loadGroups();
+        updateConnectionUI(true);
+      } catch (e) {
+        groups = [];
+        groupQuota = null;
+        groupsError = e.backendReachable
+          ? e.message
+          : `Không gọi được backend tại ${backendUrl} (${e.name === "AbortError" ? "quá thời gian chờ" : e.message}).`;
+        if (!e.backendReachable) updateConnectionUI(false);
+      }
+    });
+    renderGroups();
+  }
+
+  document.getElementById("btn-multi-group").addEventListener("click", openGroupsView);
+  document.getElementById("btn-groups-back").addEventListener("click", () => showView(viewDetail));
+  document.getElementById("btn-groups-admin").addEventListener("click", () => {
+    chrome.tabs.create({ url: backendUrl + "/#groups" });
+  });
+  document.getElementById("groups-check-all").addEventListener("change", (e) => {
+    chosenGroupIds = e.target.checked ? new Set(groups.map((g) => g.id)) : new Set();
+    renderGroups();
+  });
+
+  document.getElementById("btn-scrape-groups").addEventListener("click", async () => {
+    scrapeStatusEl.classList.remove("hidden");
+    scrapeStatusEl.className = "g-note";
+    scrapeStatusEl.textContent = "Đang mở trang nhóm của Facebook để quét. Tiến độ và kết quả hiện ngay trên trang đó.";
+    // Background mở tab mới nên popup sẽ đóng; kết quả lưu ở storage để lần mở sau thấy.
+    const r = await sendBg("GROUPS_SCRAPE");
+    await renderScrapeStatus();
+    if (r && r.ok) {
+      try { await loadGroups(); } catch (_) {}
+      renderGroups();
+    }
+  });
+
+  // ---- B2: xem trước ----
+
+  function buildPreviewItems() {
+    const chosen = groups.filter((g) => chosenGroupIds.has(g.id));
+    const variants = draft.variants && draft.variants.length ? draft.variants : [editableTextEl.value];
+    // Bản đang hiện trong popup (có thể đã sửa tay) dùng cho nhóm đầu, các nhóm sau xoay vòng mẫu khác
+    const texts = [editableTextEl.value, ...variants.filter((_, i) => i !== variantIdx)];
+    // Chỉ biết chắc mẫu của từng bản khi nội dung được dựng tại popup; không biết thì để null
+    const tplIds = [draft.templateId, ...(variantTemplateIds || variants.map(() => null))
+      .filter((_, i) => i !== variantIdx)];
+    const images = draft.selected.map((img) => ({
+      id: img.id,
+      rawUrl: absUrl(img.rawUrl || img.url),
+      thumb: thumbOf(img),
+      fileName: img.fileName || img.filename || `anh_${img.id}.jpg`
+    }));
+    return chosen.map((g, i) => ({
+      groupId: g.id,
+      fbKey: g.fbKey,
+      fbName: g.fbName || g.name,
+      name: g.name,
+      url: g.url,
+      content: texts[i % texts.length],
+      templateId: tplIds[i % tplIds.length] ?? null,
+      images,
+      assetIds: images.map((x) => x.id)
+    }));
+  }
+
+  function renderPreview() {
+    previewListEl.innerHTML = "";
+    previewItems.forEach((it, i) => {
+      const card = document.createElement("div");
+      card.className = "g-card";
+      card.innerHTML = `
+        <div class="g-card-head"><span class="tabular-nums">${i + 1}.</span>
+          <b title="${escapeHtml(it.fbName)}">${escapeHtml(it.name)}</b>
+          <a href="${escapeHtml(it.url)}" target="_blank" rel="noopener">mở nhóm</a></div>
+        <textarea rows="5"></textarea>
+        <div class="g-thumbs">${it.images.map((im) => `<img src="${escapeHtml(im.thumb)}" alt="">`).join("") ||
+          '<span class="g-note">Không có ảnh</span>'}</div>`;
+      const ta = card.querySelector("textarea");
+      ta.value = it.content;
+      ta.addEventListener("input", () => { it.content = ta.value; });
+      previewListEl.appendChild(card);
+    });
+    const q = groupQuota;
+    document.getElementById("preview-rules").textContent =
+      `Extension sẽ mở lần lượt ${previewItems.length} nhóm, kiểm tra đúng tên nhóm rồi mới điền. ` +
+      `Bạn tự bấm Đăng ở mỗi nhóm.` + (q ? ` Nghỉ ngẫu nhiên ${fmtSec(q.delayMinSec)}–${fmtSec(q.delayMaxSec)} giữa hai nhóm.` : "");
+    previewAck.checked = false;
+    btnPreviewStart.disabled = true;
+  }
+
+  btnGroupsPreview.addEventListener("click", () => {
+    previewItems = buildPreviewItems();
+    if (!previewItems.length) return;
+    renderPreview();
+    showView(viewPreview);
+  });
+  document.getElementById("btn-preview-back").addEventListener("click", () => showView(viewGroups));
+  previewAck.addEventListener("change", () => { btnPreviewStart.disabled = !previewAck.checked; });
+
+  btnPreviewStart.addEventListener("click", async () => {
+    if (!previewAck.checked) return;
+    if (previewItems.some((it) => !it.content.trim())) {
+      alert("Có nhóm đang để trống nội dung.");
+      return;
+    }
+    btnPreviewStart.disabled = true;
+    const input = {
+      productId: currentProduct.id,
+      productName: currentProduct.name,
+      items: previewItems.map(({ thumb, ...it }) => ({
+        ...it,
+        images: it.images.map(({ thumb: _t, ...im }) => im)
+      }))
+    };
+    const r = await sendBg("GROUP_JOB_START", { input });
+    if (!r || !r.ok) {
+      btnPreviewStart.disabled = false;
+      alert((r && r.error) || "Không bắt đầu được.");
+      return;
+    }
+    await showJob();
+  });
+
+  // ---- B3: đang chạy ----
+
+  const STATE_LABEL = {
+    pending: "chờ", filling: "đang điền", awaitPost: "chờ bạn bấm Đăng",
+    posted: "đã đăng", skipped: "bỏ qua", error: "lỗi"
+  };
+  let jobTicker = null;
+
+  function renderJob(job) {
+    if (!job) return;
+    const posted = job.items.filter((i) => i.state === "posted").length;
+    document.getElementById("job-title").textContent = job.productName ? `Đăng: ${job.productName}` : "Đăng nhiều nhóm";
+    document.getElementById("job-progress").textContent = `${posted}/${job.items.length} đã đăng`;
+
+    const msgEl = document.getElementById("job-message");
+    msgEl.className = "g-msg " + job.status;
+    const tick = () => {
+      if (job.status === "waiting" && job.nextAt) {
+        const left = Math.max(0, Math.round((job.nextAt - Date.now()) / 1000));
+        const m = Math.floor(left / 60), s = left % 60;
+        msgEl.textContent = `Nghỉ cho an toàn: còn ${m}:${String(s).padStart(2, "0")} trước nhóm "${job.items[job.idx].name}".`;
+      } else {
+        msgEl.textContent = job.message || "";
+      }
+    };
+    clearInterval(jobTicker);
+    tick();
+    if (job.status === "waiting") jobTicker = setInterval(tick, 1000);
+
+    const list = document.getElementById("job-list");
+    list.innerHTML = "";
+    job.items.forEach((it, i) => {
+      const row = document.createElement("div");
+      row.className = "g-row" + (i === job.idx && !["done", "stopped"].includes(job.status) ? " current" : "");
+      row.innerHTML = `<span class="tabular-nums">${i + 1}.</span><span class="g-name">${escapeHtml(it.name)}</span>
+        <span class="g-state ${it.state}" title="${escapeHtml(it.error || "")}">${STATE_LABEL[it.state] || it.state}</span>`;
+      list.appendChild(row);
+    });
+
+    const show = (id, on) => document.getElementById(id).classList.toggle("hidden", !on);
+    const finished = ["done", "stopped"].includes(job.status);
+    show("btn-job-posted", job.status === "awaitPost");
+    show("btn-job-retry", ["error", "awaitPost", "limit"].includes(job.status));
+    show("btn-job-skip", !finished);
+    show("btn-job-stop", !finished);
+    show("btn-job-close", finished);
+  }
+
+  async function showJob() {
+    const { groupJob } = await chrome.storage.local.get("groupJob");
+    if (!groupJob) return false;
+    showView(viewJob);
+    renderJob(groupJob);
+    return true;
+  }
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes.groupJob && !viewJob.classList.contains("hidden")) {
+      if (changes.groupJob.newValue) renderJob(changes.groupJob.newValue);
+    }
+    if (changes.groupScrape && !viewGroups.classList.contains("hidden")) renderScrapeStatus();
+  });
+
+  document.getElementById("btn-job-posted").addEventListener("click", () => sendBg("GROUP_JOB_POSTED"));
+  document.getElementById("btn-job-retry").addEventListener("click", () => sendBg("GROUP_JOB_RETRY"));
+  document.getElementById("btn-job-skip").addEventListener("click", () => sendBg("GROUP_JOB_SKIP"));
+  document.getElementById("btn-job-stop").addEventListener("click", async () => {
+    if (confirm("Dừng lượt đăng? Các nhóm chưa điền sẽ bị bỏ qua.")) await sendBg("GROUP_JOB_STOP");
+  });
+  document.getElementById("btn-job-close").addEventListener("click", async () => {
+    clearInterval(jobTicker);
+    await sendBg("GROUP_JOB_CLEAR");
+    showView(currentProduct ? viewDetail : viewList);
+  });
+
   // Init
   (async () => {
     await loadConfig();
-    await Promise.all([fetchProducts(), fetchSettings()]);
+    await withLoading("Đang tải sản phẩm...", () => Promise.all([fetchProducts(), fetchSettings()]));
+    // Đang có lượt đăng nhóm dở dang thì mở thẳng màn tiến độ
+    await showJob();
   })();
 })();

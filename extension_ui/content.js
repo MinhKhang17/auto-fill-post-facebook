@@ -28,7 +28,7 @@
       "tin nhắn", "message", "mô tả", "description", "chú thích", "caption"
     ],
     photoButtonText: [
-      "ảnh/video", "photo/video", "thêm ảnh", "add photos"
+      "ảnh/video", "photo/video", "thêm ảnh", "add photos", "add photo", "thêm ảnh hoặc video"
     ],
     // Nhãn (aria-label) của nút gỡ ảnh/video đã đính kèm trong khung đăng.
     // Chỉ dùng cụm từ cụ thể, KHÔNG dùng "xóa"/"đóng" trơn để tránh bấm nhầm nút đóng khung.
@@ -166,6 +166,30 @@
       // có ô soạn + nút "Đăng" trong cùng hộp thoại.
       if (hasAny(title, phrases) || labelled || hasPostButton(dlg)) return dlg;
     }
+    return findComposerPanel();
+  }
+
+  /**
+   * Giao diện mới của Facebook: "Tạo bài viết" mở thành một khung chiếm nửa trái
+   * màn hình (bên phải là "Bản xem trước"), KHÔNG còn là [role="dialog"].
+   * Tìm ô soạn có nhãn "Bạn đang nghĩ gì?..." rồi đi ngược lên tới khối nhỏ nhất
+   * chứa cả ô soạn lẫn nút "Đăng" — đó là khung tạo bài. Khối đó chỉ được có đúng
+   * một ô soạn hợp lệ, để không bao giờ lan ra cả trang (ô bình luận...).
+   */
+  function findComposerPanel() {
+    const phrases = SEL.composerDialogText || DEFAULT_SELECTORS.composerDialogText;
+    const boxes = Array.from(document.querySelectorAll(SEL.textbox))
+      .filter((tb) => isVisible(tb) && !isExcludedTextbox(tb) && hasAny(textboxLabel(tb), phrases));
+    for (const tb of boxes) {
+      let el = tb.parentElement;
+      for (let depth = 0; el && el !== document.body && depth < 30; depth++, el = el.parentElement) {
+        if (!hasPostButton(el)) continue;
+        const valid = Array.from(el.querySelectorAll(SEL.textbox))
+          .filter((x) => isVisible(x) && !isExcludedTextbox(x));
+        if (valid.length === 1) return el;
+        break;   // khối có nút Đăng nhưng chứa nhiều ô soạn: không chắc, bỏ qua
+      }
+    }
     return null;
   }
 
@@ -194,7 +218,7 @@
     if (!trigger) return false;
     trigger.click();
 
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 40; i++) {
       await sleep(200);
       composerDialog = null;
       if (findComposerTextbox()) return true;
@@ -370,9 +394,9 @@
 
   // ---------- Luồng chính ----------
 
-  async function handleFillPost(payload) {
+  async function handleFillPost(payload, keepSelectors = false) {
     try {
-      applySelectorOverride(payload.selectors);
+      if (!keepSelectors) applySelectorOverride(payload.selectors);
 
       const opened = await openComposerModal();
       if (!opened) {
@@ -463,7 +487,132 @@
     }
   }
 
+  // ---------- Đăng vào nhóm ----------
+
+  // Chuẩn hoá tên để so: bỏ dấu câu, emoji, khoảng trắng; giữ chữ có dấu và số.
+  function normName(s) {
+    return String(s || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  }
+
+  // Tiêu đề trang nhóm: các h1 đang hiện trong vùng chính của trang
+  function groupHeadings() {
+    const root = document.querySelector('[role="main"]') || document.body;
+    return Array.from(root.querySelectorAll('h1, [role="heading"][aria-level="1"]'))
+      .filter(isVisible)
+      .map((h) => (h.innerText || "").trim())
+      .filter(Boolean);
+  }
+
+  /**
+   * Chỉ điền khi CHẮC CHẮN đang ở đúng nhóm:
+   *  - địa chỉ trang là /groups/<...> (đúng mã nhóm, hoặc Facebook đổi sang tên rút gọn),
+   *  - và tiêu đề trang nhóm trùng với tên nhóm lúc quét.
+   * Sai một trong hai là dừng, báo lỗi rõ, không chạm vào trang.
+   */
+  async function verifyGroupPage(expected) {
+    const key = String(expected.fbKey || "").toLowerCase();
+    const want = normName(expected.fbName);
+    const m = location.pathname.match(/^\/groups\/([^/]+)/);
+    if (!m) {
+      return { ok: false, error: `Facebook không mở trang nhóm mà chuyển sang ${location.pathname}. Có thể bạn chưa đăng nhập hoặc đã rời nhóm.` };
+    }
+    const urlKeyOk = m[1].toLowerCase() === key;
+
+    let heads = [];
+    for (let i = 0; i < 25; i++) {          // chờ tối đa ~10 giây cho tiêu đề hiện
+      heads = groupHeadings();
+      if (want && heads.some((h) => { const n = normName(h); return n && (n === want || n.includes(want) || want.includes(n)); })) {
+        return { ok: true, urlKeyOk };
+      }
+      await sleep(400);
+    }
+    if (!want) {
+      return { ok: false, error: "Nhóm này chưa có tên Facebook để đối chiếu. Hãy quét lại danh sách nhóm." };
+    }
+    return {
+      ok: false,
+      error: `Trang đang mở không phải nhóm "${expected.fbName}" (tiêu đề thấy: "${heads[0] || "không có"}"). ` +
+        "Có thể bạn đã rời nhóm, nhóm đổi tên, hoặc Facebook đổi giao diện. Đã dừng, chưa điền gì."
+    };
+  }
+
+  const GROUP_TRIGGER_TEXT = [
+    "bạn viết gì đi", "viết gì đó", "write something", "tạo bài viết công khai",
+    "create a public post", "bạn đang nghĩ gì", "what's on your mind", "tạo bài viết", "create post"
+  ];
+
+  // Sau khi điền, theo dõi khung đăng: bấm "Đăng" rồi khung đóng = đã đăng.
+  let groupWatch = null;
+  function watchGroupComposer(jobId, idx) {
+    if (groupWatch) groupWatch.stop();
+    const panel = scopeEl();
+    if (!panel) return;
+    const postWords = SEL.postButtonText || DEFAULT_SELECTORS.postButtonText;
+    let clickedPost = false;
+
+    const onClick = (e) => {
+      const btn = e.target && e.target.closest && e.target.closest('[role="button"], button');
+      if (!btn || !panel.contains(btn)) return;
+      const t = lc((btn.getAttribute("aria-label") || btn.innerText || "").trim());
+      if (postWords.includes(t) && t !== "tiếp" && t !== "next") clickedPost = true;
+    };
+    document.addEventListener("click", onClick, true);
+
+    const timer = setInterval(() => {
+      const gone = !document.contains(panel) || !isVisible(panel);
+      if (!gone) return;
+      stop();
+      try {
+        chrome.runtime.sendMessage({ type: "GROUP_COMPOSER_RESULT", jobId, idx, posted: clickedPost });
+      } catch (_) { /* extension vừa tải lại */ }
+    }, 1000);
+
+    function stop() {
+      clearInterval(timer);
+      document.removeEventListener("click", onClick, true);
+      groupWatch = null;
+    }
+    groupWatch = { stop };
+  }
+
+  async function handleFillGroupPost(payload) {
+    try {
+      applySelectorOverride(payload.selectors);
+      const expected = payload.expectedGroup || {};
+
+      const check = await verifyGroupPage(expected);
+      if (!check.ok) return check;
+
+      // Ở trang nhóm, ô mở khung đăng có chữ "Bạn viết gì đi..." thay vì "Bạn đang nghĩ gì"
+      SEL = {
+        ...SEL,
+        composerTriggerText: Array.from(new Set([...(SEL.composerTriggerText || []), ...GROUP_TRIGGER_TEXT])),
+        composerDialogText: Array.from(new Set([...(SEL.composerDialogText || []), ...GROUP_TRIGGER_TEXT]))
+      };
+
+      const res = await handleFillPost(payload, true);
+      if (!res.ok) {
+        return { ...res, error: `Nhóm "${expected.fbName}": ${res.error}` };
+      }
+
+      // Kiểm tra lần nữa: điền xong vẫn phải đang ở đúng nhóm
+      const m = location.pathname.match(/^\/groups\/([^/]+)/);
+      if (!m) {
+        return { ok: false, error: "Trang đã rời khỏi nhóm trong lúc điền. Đừng bấm Đăng — hãy kiểm tra lại." };
+      }
+
+      watchGroupComposer(payload.jobId, payload.idx);
+      return res;
+    } catch (e) {
+      return { ok: false, error: e.message || "Lỗi khi điền vào nhóm" };
+    }
+  }
+
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (msg.type === "FILL_GROUP_POST") {
+      handleFillGroupPost(msg.payload).then(sendResponse);
+      return true;
+    }
     if (msg.type === "FILL_FACEBOOK_POST") {
       handleFillPost(msg.payload).then(sendResponse);
       return true;
@@ -473,4 +622,131 @@
       return false;
     }
   });
+
+  // ---------- Bảng tiến độ đăng nhiều nhóm, hiện ngay trên trang Facebook ----------
+  //
+  // Popup của extension tự đóng khi tab Facebook hiện lên, nên tiến độ, đếm ngược
+  // và các nút (Tôi đã đăng / Điền lại / Bỏ qua / Dừng) được vẽ ở góc dưới phải
+  // của trang nhóm. Dùng shadow DOM để không đụng vào giao diện Facebook và để
+  // các hàm tìm khung đăng ở trên không bao giờ nhìn thấy các nút này.
+
+  const JOB_STATE_LABEL = {
+    pending: "chờ", filling: "đang điền", awaitPost: "chờ bạn bấm Đăng",
+    posted: "đã đăng", skipped: "bỏ qua", error: "lỗi"
+  };
+  let overlayHost = null, overlayTicker = null, overlayDismissedJob = null;
+
+  // Chỉ hiện ở đúng tab mà lượt đăng đang dùng (background trả về id tab của trang này)
+  let myTabId = null;
+
+  function removeOverlay() {
+    clearInterval(overlayTicker);
+    if (overlayHost) overlayHost.remove();
+    overlayHost = null;
+  }
+
+  function renderOverlay(job) {
+    if (!job || overlayDismissedJob === job.id || myTabId == null || job.tabId !== myTabId) {
+      removeOverlay();
+      return;
+    }
+    if (!overlayHost || !document.contains(overlayHost)) {
+      overlayHost = document.createElement("div");
+      overlayHost.id = "khohang-job-panel";
+      overlayHost.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483646";
+      overlayHost.attachShadow({ mode: "open" });
+      document.body.appendChild(overlayHost);
+    }
+    const root = overlayHost.shadowRoot;
+    const finished = ["done", "stopped"].includes(job.status);
+    const posted = job.items.filter((i) => i.state === "posted").length;
+    const cur = job.items[Math.min(job.idx, job.items.length - 1)];
+    const color = { awaitPost: "#d9f5b8", error: "#ffdad6", limit: "#ffdad6", waiting: "#fef3c7" }[job.status] || "#efeeeb";
+
+    root.innerHTML = `
+      <style>
+        .box { font: 13px system-ui, sans-serif; width: 320px; background: #fff; color: #1b1c1a; border-radius: 12px;
+               box-shadow: 0 8px 28px rgba(0,0,0,.28); overflow: hidden; }
+        .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #9b2f00; color: #fff; font-weight: 700; }
+        .head span { flex: 1; }
+        .head button { background: transparent; border: 0; color: #fff; cursor: pointer; font-size: 15px; }
+        .msg { padding: 10px 12px; line-height: 1.4; font-weight: 600; }
+        ol { margin: 0; padding: 4px 12px 4px 30px; max-height: 120px; overflow: auto; }
+        li { margin: 2px 0; }
+        li.cur { font-weight: 700; }
+        .st { font-size: 11px; color: #59413a; }
+        .acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-top: 1px solid #eee; }
+        .acts button { border: 1px solid #8d7168; background: #fff; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; }
+        .acts .main { background: #9b2f00; color: #fff; border-color: #9b2f00; font-weight: 700; flex-basis: 100%; }
+        .acts .danger { color: #ba1a1a; border-color: #ba1a1a; }
+        .note { font-size: 11px; color: #59413a; padding: 0 12px 10px; }
+      </style>
+      <div class="box">
+        <div class="head"><span>Kho Hàng FB · ${posted}/${job.items.length} đã đăng</span>
+          <button data-act="min" title="Ẩn bảng này">✕</button></div>
+        <div class="msg" style="background:${color}"></div>
+        <ol></ol>
+        <div class="acts"></div>
+        <div class="note">Extension không tự bấm Đăng.</div>
+      </div>`;
+
+    const msgEl = root.querySelector(".msg");
+    const tick = () => {
+      if (job.status === "waiting" && job.nextAt) {
+        const left = Math.max(0, Math.round((job.nextAt - Date.now()) / 1000));
+        msgEl.textContent = `Nghỉ cho an toàn: còn ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} ` +
+          `rồi tự mở nhóm "${cur.name}".`;
+      } else {
+        msgEl.textContent = job.message || "";
+      }
+    };
+    clearInterval(overlayTicker);
+    tick();
+    if (job.status === "waiting") overlayTicker = setInterval(tick, 1000);
+
+    const ol = root.querySelector("ol");
+    job.items.forEach((it, i) => {
+      const li = document.createElement("li");
+      if (i === job.idx && !finished) li.className = "cur";
+      li.textContent = it.name + " ";
+      const st = document.createElement("span");
+      st.className = "st";
+      st.textContent = "· " + (JOB_STATE_LABEL[it.state] || it.state);
+      li.appendChild(st);
+      ol.appendChild(li);
+    });
+
+    const acts = root.querySelector(".acts");
+    const addBtn = (label, type, cls = "") => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (cls) b.className = cls;
+      b.addEventListener("click", () => {
+        if (type === "GROUP_JOB_STOP" && !window.confirm("Dừng lượt đăng? Các nhóm chưa điền sẽ bị bỏ qua.")) return;
+        try { chrome.runtime.sendMessage({ type }); } catch (_) { /* extension vừa tải lại */ }
+      });
+      acts.appendChild(b);
+    };
+    if (job.status === "awaitPost") addBtn("Tôi đã bấm Đăng xong", "GROUP_JOB_POSTED", "main");
+    if (["error", "awaitPost", "limit"].includes(job.status)) addBtn("Điền lại nhóm này", "GROUP_JOB_RETRY");
+    if (!finished) addBtn("Bỏ qua nhóm này", "GROUP_JOB_SKIP");
+    if (!finished) addBtn("Dừng", "GROUP_JOB_STOP", "danger");
+    if (finished) addBtn("Đóng", "GROUP_JOB_CLEAR", "main");
+
+    root.querySelector('[data-act="min"]').addEventListener("click", () => {
+      overlayDismissedJob = job.id;
+      removeOverlay();
+    });
+  }
+
+  try {
+    chrome.runtime.sendMessage({ type: "GET_MY_TAB_ID" }, (r) => {
+      if (chrome.runtime.lastError || !r) return;
+      myTabId = r.tabId;
+      chrome.storage.local.get("groupJob").then((o) => renderOverlay(o.groupJob));
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.groupJob) renderOverlay(changes.groupJob.newValue);
+    });
+  } catch (_) { /* storage không dùng được ở trang này */ }
 })();
