@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kho Hàng FB Extension — Đăng bài Facebook nhanh</title>
+  <meta name="description" content="Extension Chrome/Edge lấy nội dung và ảnh từ kho hàng của bạn, điền sẵn vào bài đăng Facebook. Bạn chỉ việc bấm Đăng.">
+  <link rel="icon" type="image/png" href="img/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL@20..48,400,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen flex flex-col">
+
+  <header class="sticky top-3 z-30 px-4">
+    <nav aria-label="Điều hướng chính" class="max-w-5xl mx-auto px-5 py-2.5 rounded-full bg-surface-container-lowest/95 border border-outline-variant backdrop-blur-md flex items-center justify-between gap-4 shadow-sm">
+      <a href="#top" class="flex items-center gap-2.5 text-on-surface hover:opacity-90 shrink-0">
+        <img src="img/logo.png" alt="Logo Kho Hàng FB" width="32" height="32" class="w-8 h-8 rounded-md object-cover border border-outline-variant">
+        <span class="font-headline text-headline-sm text-on-surface whitespace-nowrap">Kho Hàng FB</span>
+      </a>
+      <ul class="hidden md:flex items-center gap-7 text-body-md font-medium text-on-surface-variant">
+        <li><a href="#features" class="hover:text-on-surface transition-colors">Chức năng</a></li>
+        <li><a href="#screens" class="hover:text-on-surface transition-colors">Giao diện</a></li>
+        <li><a href="#config-guide" class="hover:text-on-surface transition-colors">Hướng dẫn cài</a></li>
+        <li><a href="#faq" class="hover:text-on-surface transition-colors">Hỏi đáp</a></li>
+      </ul>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="https://api.zpantry.io.vn/" class="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full text-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors">Mở kho hàng</a>
+        <a href="#download" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-primary text-on-primary hover:bg-primary-container text-label-md transition-colors whitespace-nowrap">Tải Extension</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top" class="flex-1">
+    <div class="max-w-6xl mx-auto px-4 md:px-6 pt-12 md:pt-16">
+
+      <!-- HERO -->
+      <section id="download" class="flex flex-col items-center text-center scroll-mt-24">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-body-sm font-medium text-on-surface">
+          <span id="ext-status-dot" class="w-2 h-2 rounded-full bg-secondary" aria-hidden="true"></span>
+          <span>Kết nối trực tiếp với Kho Hàng FB · Chrome &amp; Edge <span class="js-ext-version">v1.x</span></span>
+        </div>
+
+        <h1 class="mt-6 font-headline text-headline-lg md:text-[36px] md:leading-[44px] text-on-surface max-w-3xl text-balance">
+          Extension đăng bài Facebook nhanh từ kho hàng của bạn.
+        </h1>
+
+        <p class="mt-4 text-body-lg text-on-surface-variant max-w-2xl text-balance">
+          Chọn sản phẩm, chỉnh nhanh giá và khu vực, tự bốc 4 ảnh ít dùng nhất rồi điền thẳng vào khung đăng bài Facebook. Bạn chỉ việc xem lại và bấm Đăng.
+        </p>
+
+        <div class="mt-7 mb-4 flex flex-wrap items-center justify-center gap-3">
+          <!-- Tải thẳng từ API của server (không qua GitHub). Gói không kèm khoá .pem. -->
+          <a id="btn-download-ext" href="https://api.zpantry.io.vn/api/extension/download" download
+             class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-primary text-on-primary hover:bg-primary-container text-label-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span>
+            <span>Tải gói Extension <span class="js-ext-meta">(.zip)</span></span>
+          </a>
+          <a href="#config-guide" class="inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-full bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container-low text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">play_circle</span>
+            <span>Hướng dẫn cài</span>
+          </a>
+        </div>
+        <p id="ext-updated" class="mb-8 text-body-sm text-on-surface-variant min-h-[16px]"></p>
+
+        <div id="download-feedback" role="status" class="hidden mb-8 px-4 py-2.5 rounded-md bg-secondary-container text-on-secondary-container text-body-sm inline-flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+          <span>Đang tải gói <span class="js-ext-version">v1.x</span>. Giải nén rồi làm theo 4 bước cài đặt bên dưới.</span>
+        </div>
+        <div id="download-error" role="alert" class="hidden mb-8 px-4 py-2.5 rounded-md bg-error-container text-on-error-container text-body-sm inline-flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>
+          <span>Máy chủ chưa có gói extension. Vui lòng thử lại sau.</span>
+        </div>
+
+        <!-- VIDEO HƯỚNG DẪN: chỗ trống. Khi có video, thay khối .video-placeholder bằng:
+             <video src="video/huong-dan.mp4" controls playsinline preload="metadata"
+                    poster="img/admin.webp" class="w-full h-full rounded-lg bg-black"></video> -->
+        <div id="guide-video" class="w-full max-w-4xl rounded-xl border border-outline-variant bg-surface-container-lowest p-2 shadow-sm">
+          <div class="video-placeholder rounded-lg border-2 border-dashed border-outline bg-surface-container-low/60 aspect-video flex flex-col items-center justify-center p-6 text-center gap-3">
+            <div class="w-14 h-14 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-primary">
+              <span class="material-symbols-outlined text-[30px]" aria-hidden="true">smart_display</span>
+            </div>
+            <h2 class="font-headline text-headline-sm text-on-surface">Video hướng dẫn sắp có</h2>
+            <p class="text-body-md text-on-surface-variant max-w-lg text-balance">
+              Video ngắn quay cảnh cài extension và đăng một bài từ kho hàng sẽ được đặt ở đây.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- GIAO DIỆN THỰC TẾ -->
+      <section id="screens" class="pt-16 md:pt-20 scroll-mt-24">
+        <div class="text-center mb-10">
+          <h2 class="font-headline text-headline-md text-on-surface">Giao diện thực tế</h2>
+          <p class="mt-2 text-body-md text-on-surface-variant max-w-2xl mx-auto text-balance">
+            Ảnh chụp từ chính extension và trang quản lý kho.
+          </p>
+        </div>
+        <div class="flex flex-col gap-6">
+          <figure class="rounded-xl border border-outline-variant bg-surface-container-lowest p-3 shadow-sm">
+            <img src="img/admin.webp" width="1920" height="1230" loading="lazy" alt="Trang quản lý kho: danh sách sản phẩm, thông tin và mẫu bài viết" class="w-full h-auto rounded-md border border-outline-variant">
+            <figcaption class="mt-3 text-body-sm text-on-surface-variant">
+              <strong class="text-on-surface font-semibold">Trang quản lý kho.</strong> Thêm sản phẩm, ảnh, thông tin như giá và khu vực, cùng các mẫu bài viết dùng chung.
+            </figcaption>
+          </figure>
+          <figure class="w-full max-w-3xl mx-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-3 shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+              <img src="img/popup-list.webp" width="760" height="1120" loading="lazy" alt="Popup extension: danh sách sản phẩm sẵn sàng" class="w-full h-auto rounded-md border border-outline-variant">
+              <img src="img/popup-detail.webp" width="760" height="1582" loading="lazy" alt="Popup extension: nội dung bài, thông tin sản phẩm và 4 ảnh đã bốc" class="w-full h-auto rounded-md border border-outline-variant">
+            </div>
+            <figcaption class="mt-3 text-body-sm text-on-surface-variant">
+              <strong class="text-on-surface font-semibold">Popup extension.</strong> Chọn sản phẩm, sửa nhanh thông tin, đổi nội dung hoặc bốc lại ảnh, rồi bấm Điền vào bài đăng.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- CHỨC NĂNG -->
+      <section id="features" class="py-16 md:py-20 scroll-mt-24">
+        <div class="text-center mb-12">
+          <h2 class="font-headline text-headline-md text-on-surface">Những chức năng Extension hỗ trợ</h2>
+          <p class="mt-2 text-body-md text-on-surface-variant max-w-2xl mx-auto text-balance">
+            Gọn nhẹ, ít chữ, dành cho người bán hàng đăng bài mỗi ngày mà không cần rành kỹ thuật.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border border-outline-variant rounded-lg overflow-hidden bg-surface-container-lowest">
+          <article class="p-7 border-b border-outline-variant md:border-r lg:border-r flex flex-col gap-2.5 hover:bg-surface-container-low/50 transition-colors">
+            <span class="material-symbols-outlined text-[24px] text-primary" aria-hidden="true">database</span>
+            <h3 class="font-headline text-headline-sm text-on-surface">Đồng bộ kho hàng tự động</h3>
+            <p class="text-body-md text-on-surface-variant">Mở popup là thấy ngay các sản phẩm ở trạng thái Sẵn sàng, lấy thẳng từ kho.</p>
+          </article>
+          <article class="p-7 border-b border-outline-variant lg:border-r flex flex-col gap-2.5 hover:bg-surface-container-low/50 transition-colors">
+            <span class="material-symbols-outlined text-[24px] text-primary" aria-hidden="true">edit_note</span>
+            <h3 class="font-headline text-headline-sm text-on-surface">Sửa thông tin ngay tại chỗ</h3>
+            <p class="text-body-md text-on-surface-variant">Đổi nhanh giá, khu vực, số điện thoại trên popup; nội dung bài tự cập nhật theo mẫu.</p>
+          </article>
+          <article class="p-7 border-b border-outline-variant md:border-r lg:border-r-0 flex flex-col gap-2.5 hover:bg-surface-container-low/50 transition-colors">
+            <span class="material-symbols-outlined text-[24px] text-secondary" aria-hidden="true">photo_library</span>
+            <h3 class="font-headline text-headline-sm text-on-surface">Tự bốc 4 ảnh ít dùng nhất</h3>
+            <p class="text-body-md text-on-surface-variant">Chống lặp ảnh giữa các bài, đổi lẻ từng tấm hoặc bấm Bốc lại cả bộ.</p>
+          </article>
+          <article class="p-7 border-b md:border-b-0 border-outline-variant lg:border-r flex flex-col gap-2.5 hover:bg-surface-container-low/50 transition-colors">
+            <span class="material-symbols-outlined text-[24px] text-primary" aria-hidden="true">bolt</span>
+            <h3 class="font-headline text-headline-sm text-on-surface">Điền 1 chạm vào Facebook</h3>
+            <p class="text-body-md text-on-surface-variant">Điền sẵn chữ và tải ảnh vào khung đăng bài. Facebook đổi giao diện thì vẫn còn nút Chỉ copy chữ.</p>
+          </article>
+          <article class="p-7 border-b md:border-b-0 border-outline-variant md:border-r lg:border-r flex flex-col gap-2.5 hover:bg-surface-container-low/50 transition-colors">
+            <span class="material-symbols-outlined text-[24px] text-warning" aria-hidden="true">groups</span>
+            <h3 class="font-headline text-headline-sm text-on-surface">Đăng vào nhiều nhóm</h3>
+            <p class="text-body-md text-on-surface-variant">Quét các nhóm bạn đã tham gia, chọn nhóm rồi chạy lần lượt với khoảng nghỉ ngẫu nhiên và giới hạn số bài mỗi ngày.</p>
+          </article>
+          <article class="p-7 flex flex-col gap-2.5 hover:bg-surface-container-low/50 transition-colors">
+            <span class="material-symbols-outlined text-[24px] text-secondary" aria-hidden="true">sync_saved_locally</span>
+            <h3 class="font-headline text-headline-sm text-on-surface">Không mất tiến độ khi đóng</h3>
+            <p class="text-body-md text-on-surface-variant">Đóng popup giữa chừng vẫn giữ trạng thái; khung tiến độ hiện ngay trên trang Facebook.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- CÀI ĐẶT -->
+      <section id="config-guide" class="pb-16 scroll-mt-24">
+        <div class="text-center mb-10">
+          <h2 class="font-headline text-headline-md text-on-surface">4 bước cài đặt</h2>
+          <p class="mt-2 text-body-md text-on-surface-variant">Cài một lần trên Chrome hoặc Microsoft Edge.</p>
+        </div>
+        <ol class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <li class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 flex flex-col gap-2">
+            <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-label-md font-bold inline-flex items-center justify-center">1</span>
+            <h3 class="text-label-lg text-on-surface">Giải nén gói</h3>
+            <p class="text-body-sm text-on-surface-variant">Giải nén file .zip vừa tải vào một thư mục cố định, đừng xoá thư mục này sau khi cài.</p>
+          </li>
+          <li class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 flex flex-col gap-2">
+            <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-label-md font-bold inline-flex items-center justify-center">2</span>
+            <h3 class="text-label-lg text-on-surface">Bật Developer mode</h3>
+            <p class="text-body-sm text-on-surface-variant">Mở <span class="font-mono text-mono-sm text-on-surface">chrome://extensions</span> (Edge: <span class="font-mono text-mono-sm text-on-surface">edge://extensions</span>) và bật Chế độ nhà phát triển.</p>
+          </li>
+          <li class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 flex flex-col gap-2">
+            <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-label-md font-bold inline-flex items-center justify-center">3</span>
+            <h3 class="text-label-lg text-on-surface">Chọn Load unpacked</h3>
+            <p class="text-body-sm text-on-surface-variant">Bấm Load unpacked (Tải tiện ích đã giải nén) và chọn thư mục <span class="font-mono text-mono-sm text-on-surface">kho-hang-fb-extension</span>.</p>
+          </li>
+          <li class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 flex flex-col gap-2">
+            <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-label-md font-bold inline-flex items-center justify-center">4</span>
+            <h3 class="text-label-lg text-on-surface">Ghim &amp; dùng</h3>
+            <p class="text-body-sm text-on-surface-variant">Ghim biểu tượng Kho Hàng FB lên thanh công cụ, mở Facebook và bấm vào biểu tượng để đăng bài.</p>
+          </li>
+        </ol>
+        <p class="mt-4 text-center text-body-sm text-on-surface-variant">Có bản mới: tải lại gói, giải nén đè lên thư mục cũ rồi bấm ↻ (Tải lại) ở thẻ extension.</p>
+      </section>
+
+      <!-- HỎI ĐÁP -->
+      <section id="faq" class="pb-16 scroll-mt-24">
+        <div class="text-center mb-10">
+          <h2 class="font-headline text-headline-md text-on-surface">Câu hỏi thường gặp</h2>
+          <p class="mt-2 text-body-md text-on-surface-variant">Giải đáp nhanh trước khi cài đặt và sử dụng.</p>
+        </div>
+        <div class="max-w-3xl mx-auto divide-y divide-outline-variant border-y border-outline-variant">
+          <details class="group py-4" open>
+            <summary class="flex items-center justify-between gap-3 cursor-pointer list-none text-label-lg text-on-surface">
+              <span class="flex items-center gap-3"><span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">dns</span><span>Khi đăng bài có cần mở trang quản lý kho không?</span></span>
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant group-open:rotate-45 transition-transform" aria-hidden="true">add</span>
+            </summary>
+            <p class="mt-2.5 pl-7 text-body-md text-on-surface-variant">Không. Extension tự lấy sản phẩm, mẫu bài và ảnh từ kho. Trang quản lý chỉ dùng khi bạn thêm hoặc sửa sản phẩm, ảnh, mẫu bài.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex items-center justify-between gap-3 cursor-pointer list-none text-label-lg text-on-surface">
+              <span class="flex items-center gap-3"><span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">touch_app</span><span>Extension có tự bấm Đăng không?</span></span>
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant group-open:rotate-45 transition-transform" aria-hidden="true">add</span>
+            </summary>
+            <p class="mt-2.5 pl-7 text-body-md text-on-surface-variant">Không. Extension chỉ điền sẵn chữ và ảnh; bạn xem lại rồi tự bấm Đăng, nên luôn kiểm soát được bài nào lên.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex items-center justify-between gap-3 cursor-pointer list-none text-label-lg text-on-surface">
+              <span class="flex items-center gap-3"><span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">sync_problem</span><span>Facebook đổi giao diện và không tự điền được thì sao?</span></span>
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant group-open:rotate-45 transition-transform" aria-hidden="true">add</span>
+            </summary>
+            <p class="mt-2.5 pl-7 text-body-md text-on-surface-variant">Extension báo rõ chỗ bị lỗi. Bạn bấm Chỉ copy chữ để dán tay nội dung trong vài giây.</p>
+          </details>
+          <details class="group py-4">
+            <summary class="flex items-center justify-between gap-3 cursor-pointer list-none text-label-lg text-on-surface">
+              <span class="flex items-center gap-3"><span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">tab_close</span><span>Đang đăng nhiều nhóm mà lỡ đóng popup thì có mất tiến độ không?</span></span>
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant group-open:rotate-45 transition-transform" aria-hidden="true">add</span>
+            </summary>
+            <p class="mt-2.5 pl-7 text-body-md text-on-surface-variant">Không. Tiến độ từng nhóm và thời gian nghỉ được lưu lại; khung tiến độ hiện ở góc trang Facebook với các nút Tôi đã đăng, Bỏ qua, Dừng.</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="border-t border-outline-variant bg-surface-container-lowest">
+    <div class="max-w-6xl mx-auto px-4 md:px-6 py-10">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+        <div>
+          <div class="flex items-center gap-2 mb-3">
+            <img src="img/logo.png" alt="" width="24" height="24" class="w-6 h-6 rounded-sm object-cover">
+            <span class="font-headline text-headline-sm text-on-surface">Kho Hàng FB</span>
+          </div>
+          <p class="text-body-sm text-on-surface-variant">Quản lý kho sản phẩm và đăng bài Facebook nhanh hơn mỗi ngày.</p>
+        </div>
+        <div>
+          <h4 class="text-label-md text-on-surface mb-3">Extension</h4>
+          <ul class="space-y-2 text-body-sm text-on-surface-variant">
+            <li><a href="https://api.zpantry.io.vn/api/extension/download" class="hover:text-on-surface">Tải gói <span class="js-ext-version">mới nhất</span></a></li>
+            <li><a href="#features" class="hover:text-on-surface">Chức năng hỗ trợ</a></li>
+            <li><a href="#config-guide" class="hover:text-on-surface">Hướng dẫn cài</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-label-md text-on-surface mb-3">Trang quản lý</h4>
+          <ul class="space-y-2 text-body-sm text-on-surface-variant">
+            <li><a href="https://api.zpantry.io.vn/" class="hover:text-on-surface">Danh sách sản phẩm</a></li>
+            <li><a href="https://api.zpantry.io.vn/#groups" class="hover:text-on-surface">Nhóm Facebook</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-label-md text-on-surface mb-3">Yêu cầu</h4>
+          <ul class="space-y-2 text-body-sm text-on-surface-variant">
+            <li>Chrome 116+ hoặc Microsoft Edge</li>
+            <li>Máy tính (không dùng trên điện thoại)</li>
+            <li>Gói giải nén <span class="js-ext-size">(.zip)</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="mt-8 pt-6 border-t border-outline-variant text-center text-body-sm text-on-surface-variant">
+        Kho Hàng FB Extension · <span class="js-ext-version">v1.x</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="landing.js"></script>
+</body>
+</html>
